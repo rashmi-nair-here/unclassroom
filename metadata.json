@@ -1,0 +1,6 @@
+{
+  "name": "Marginalia Studio",
+  "description": "An editorial community studio featuring the Question Jar, Voice and Video Booth, Prompt Generator, Agreement Slider, and a moderated admin dashboard.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

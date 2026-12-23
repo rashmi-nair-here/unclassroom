@@ -1,0 +1,136 @@
+import type { PromptItem, QuestionItem, StanceItem } from '../types/studio';
+
+export const DEFAULT_BOOTH_PROMPT =
+  'Tell us about a small ritual from your week that quietly anchors the rest of your days.';
+
+export const DEFAULT_DEBATE_PROMPT =
+  'Good creative work requires protecting long stretches of boredom before reaching for inspiration.';
+
+export const DEFAULT_DEBATE_PROMPT_ID = 'debate_boredom_2026';
+
+export const STARTER_QUESTIONS: QuestionItem[] = [];
+
+export const STARTER_PROMPTS: PromptItem[] = [
+  {
+    id: 'starter_p_1',
+    category: 'generator',
+    mood: 'reflective',
+    text: 'Describe an object on your desk as if it were the only artifact recovered from your current season of life.',
+    followUp: 'What detail would confuse a future historian the most?',
+    active: true,
+    authorId: 'editorial',
+    createdAt: null,
+    updatedAt: null,
+    isStarter: true,
+  },
+  {
+    id: 'starter_p_2',
+    category: 'generator',
+    mood: 'playful',
+    text: 'Write a glowing five-star review for an entirely mundane habit you secretly protect.',
+    followUp: 'Who would be the worst possible person to ask for advice about it?',
+    active: true,
+    authorId: 'editorial',
+    createdAt: null,
+    updatedAt: null,
+    isStarter: true,
+  },
+  {
+    id: 'starter_p_3',
+    category: 'generator',
+    mood: 'bold',
+    text: 'Name one widely praised rule of creative discipline that quietly fails when applied to your own work.',
+    followUp: 'What messy alternative actually keeps you returning to the page?',
+    active: true,
+    authorId: 'editorial',
+    createdAt: null,
+    updatedAt: null,
+    isStarter: true,
+  },
+  {
+    id: 'starter_p_4',
+    category: 'generator',
+    mood: 'intimate',
+    text: 'Recall a three-sentence conversation with a stranger that lingered longer than you expected.',
+    followUp: 'What remained unsaid between you both?',
+    active: true,
+    authorId: 'editorial',
+    createdAt: null,
+    updatedAt: null,
+    isStarter: true,
+  },
+  {
+    id: 'starter_p_5',
+    category: 'generator',
+    mood: 'observational',
+    text: 'Document the light, sound, and temperature of the exact room you are sitting in—without naming the room.',
+    followUp: 'Which single sound betrays the time of day?',
+    active: true,
+    authorId: 'editorial',
+    createdAt: null,
+    updatedAt: null,
+    isStarter: true,
+  },
+  {
+    id: 'starter_p_6',
+    category: 'generator',
+    mood: 'reflective',
+    text: 'What advice did someone offer you gently years ago that took a decade to sound accurate?',
+    followUp: 'How would you phrase it differently today?',
+    active: true,
+    authorId: 'editorial',
+    createdAt: null,
+    updatedAt: null,
+    isStarter: true,
+  },
+  {
+    id: 'starter_p_7',
+    category: 'generator',
+    mood: 'bold',
+    text: 'Defend an unfinished project. What did it teach you that a polished ending never could have?',
+    followUp: 'Should it stay archived, or does one fragment deserve a second life?',
+    active: true,
+    authorId: 'editorial',
+    createdAt: null,
+    updatedAt: null,
+    isStarter: true,
+  },
+  {
+    id: 'starter_p_8',
+    category: 'generator',
+    mood: 'observational',
+    text: 'Track three moments today where you instinctively reached for your phone—what feeling arrived right before?',
+    followUp: 'What happens when you stay with that feeling for ninety seconds?',
+    active: true,
+    authorId: 'editorial',
+    createdAt: null,
+    updatedAt: null,
+    isStarter: true,
+  },
+  {
+    id: 'starter_p_9',
+    category: 'generator',
+    mood: 'playful',
+    text: 'Design a tiny neighborhood museum dedicated to something delightfully minor: lost mittens, café receipts, or borrowed pens.',
+    followUp: 'What sits inside the glass display case at the entrance?',
+    active: true,
+    authorId: 'editorial',
+    createdAt: null,
+    updatedAt: null,
+    isStarter: true,
+  },
+  {
+    id: 'starter_p_10',
+    category: 'generator',
+    mood: 'intimate',
+    text: 'Write a short thank-you note to a past version of yourself who made one imperfect choice under pressure.',
+    followUp: 'What kindness do you see in hindsight that felt like hesitation then?',
+    active: true,
+    authorId: 'editorial',
+    createdAt: null,
+    updatedAt: null,
+    isStarter: true,
+  },
+];
+
+export const STARTER_STANCES: StanceItem[] = [];

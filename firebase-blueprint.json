@@ -1,0 +1,513 @@
+{
+  "entities": {
+    "Question": {
+      "title": "Question",
+      "description": "A sticky note question submitted to the community Question Jar.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "text": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 280
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["craft", "wonder", "culture", "community"]
+        },
+        "destination": {
+          "type": "string",
+          "enum": ["Next Issue", "Reader Salon", "Audio Mailbag", "Deep Dive"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "upvotesCount": {
+          "type": "integer"
+        },
+        "flagCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "text",
+        "theme",
+        "destination",
+        "status",
+        "upvotesCount",
+        "flagCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MediaResponse": {
+      "title": "MediaResponse",
+      "description": "A 30 to 60 second audio or video response recorded in the Voice and Video Booth.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 220
+        },
+        "promptText": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 300
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["audio", "video"]
+        },
+        "storagePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "downloadUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000
+        },
+        "durationSec": {
+          "type": "integer"
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 100
+        },
+        "consentGiven": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "upvotesCount": {
+          "type": "integer"
+        },
+        "flagCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "caption",
+        "promptText",
+        "mediaType",
+        "storagePath",
+        "downloadUrl",
+        "durationSec",
+        "mimeType",
+        "consentGiven",
+        "status",
+        "upvotesCount",
+        "flagCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PromptItem": {
+      "title": "PromptItem",
+      "description": "A curated prompt managed in the admin dashboard for the Prompt Generator, Booth, or Stance Slider.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["generator", "booth", "debate"]
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["reflective", "playful", "bold", "intimate", "observational"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 280
+        },
+        "followUp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 220
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "category",
+        "mood",
+        "text",
+        "followUp",
+        "active",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Stance": {
+      "title": "Stance",
+      "description": "A reader stance score (0-100) and reasoning submitted via the Agreement Slider.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "promptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "reasoning": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 420
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "upvotesCount": {
+          "type": "integer"
+        },
+        "flagCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "promptId",
+        "score",
+        "reasoning",
+        "status",
+        "upvotesCount",
+        "flagCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Reaction": {
+      "title": "Reaction",
+      "description": "A single-user upvote record preventing duplicate votes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "Flag": {
+      "title": "Flag",
+      "description": "A peer moderation flag submitted by an authenticated reader.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "reason", "createdAt"]
+    },
+    "ModerationSettings": {
+      "title": "ModerationSettings",
+      "description": "Publicly readable non-PII moderation configuration and active studio prompts.",
+      "type": "object",
+      "properties": {
+        "bannedWords": {
+          "type": "array"
+        },
+        "cooldownSeconds": {
+          "type": "integer"
+        },
+        "boothPrompt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 280
+        },
+        "debatePrompt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 280
+        },
+        "debatePromptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bannedWords",
+        "cooldownSeconds",
+        "boothPrompt",
+        "debatePrompt",
+        "debatePromptId",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Document marking a Firebase UID as a studio moderator or admin.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin", "moderator"]
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role", "addedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in user directory profile with role for RBAC management (PII restricted to self and admins).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["contributor", "moderator", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Anonymous, append-only visit and magazine engagement record visible only to moderators and admins.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["visit", "magazine_view", "article_read", "studio_engage"]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visitorKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "day": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["type", "target", "visitorKey", "day", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Reader questions stored in the Question Jar."
+    },
+    "/questions/{questionId}/upvotes/{uid}": {
+      "schema": { "$ref": "#/entities/Reaction" },
+      "description": "Per-user upvote guards for Question Jar notes."
+    },
+    "/questions/{questionId}/flags/{uid}": {
+      "schema": { "$ref": "#/entities/Flag" },
+      "description": "Per-user moderation flags for Question Jar notes."
+    },
+    "/mediaResponses/{responseId}": {
+      "schema": { "$ref": "#/entities/MediaResponse" },
+      "description": "Metadata for 30-60 second audio and video recordings."
+    },
+    "/mediaResponses/{responseId}/upvotes/{uid}": {
+      "schema": { "$ref": "#/entities/Reaction" },
+      "description": "Per-user upvote guards for media responses."
+    },
+    "/mediaResponses/{responseId}/flags/{uid}": {
+      "schema": { "$ref": "#/entities/Flag" },
+      "description": "Per-user moderation flags for media responses."
+    },
+    "/prompts/{promptId}": {
+      "schema": { "$ref": "#/entities/PromptItem" },
+      "description": "Dynamic creative prompts for the generator, booth, and stance debate."
+    },
+    "/stances/{stanceId}": {
+      "schema": { "$ref": "#/entities/Stance" },
+      "description": "Community agreement slider scores and reasoning essays."
+    },
+    "/stances/{stanceId}/upvotes/{uid}": {
+      "schema": { "$ref": "#/entities/Reaction" },
+      "description": "Per-user upvote guards for stances."
+    },
+    "/stances/{stanceId}/flags/{uid}": {
+      "schema": { "$ref": "#/entities/Flag" },
+      "description": "Per-user moderation flags for stances."
+    },
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/ModerationSettings" },
+      "description": "Public moderation settings and active monthly prompts (docId: moderation)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Moderator and admin access control documents."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Signed-in reader profiles for admin role assignment (default role: contributor)."
+    },
+    "/analyticsEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Anonymous visit and magazine engagement events for staff Audience & Reach metrics."
+    }
+  }
+}

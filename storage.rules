@@ -1,0 +1,42 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'rashminair.project@gmail.com';
+    }
+
+    function isValidMediaFile() {
+      return request.resource.size > 0
+        && request.resource.size <= 25 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('audio/.*')
+          || request.resource.contentType.matches('video/.*')
+        );
+    }
+
+    // Deny all by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Reader audio & video responses: owners upload to their own folder only.
+    match /responses/{uid}/{fileName} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid) || resource.metadata.status == 'approved';
+      allow create: if isVerified()
+        && request.auth.uid == uid
+        && fileName.size() <= 160
+        && fileName.matches('^[a-zA-Z0-9_\\-]+\\.(webm|mp4|ogg|m4a|wav)$')
+        && isValidMediaFile();
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+    }
+  }
+}
