@@ -1,20 +1,2 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
-
-# Run and deploy your AI Studio app
-
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/84625b30-3a3e-4ff6-b359-13f9ecce497e
-
-## Run Locally
-
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+# unclassroom
+Unclassroom is a digital platform where young people can document learning experiences that occur outside the classroom. Unclassroom seeks to celebrate learning by encouraging youth to submit creative works that reflect on life lessons shaped by their environments, relationships, identities, and challenges.
