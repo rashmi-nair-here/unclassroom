@@ -6,7 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    base: '/unclassroom/',
+    base: '/',
     plugins: [
       react(),
       tailwindcss(),
