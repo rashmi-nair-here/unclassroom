@@ -226,7 +226,7 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
                 </p>
 
                 <div className="text-xs text-[#fffff0]/80">
-                  Take three quiet minutes — or bring this directly into the Voice Booth.
+                  Take three quiet minutes — or bring this directly into the Voice &amp; Video Booth.
                 </div>
               </div>
             </div>

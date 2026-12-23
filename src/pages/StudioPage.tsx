@@ -19,8 +19,8 @@ const TOOL_TABS: { id: Exclude<StudioToolId, 'jar'>; label: string; blurb: strin
   },
   {
     id: 'booth',
-    label: '02. Voice Booth',
-    blurb: 'Record a 30 to 60 second audio response directly from your browser.',
+    label: '02. Voice & Video Booth',
+    blurb: 'Record a 30 to 60 second audio or video response directly from your browser.',
   },
   {
     id: 'prompts',

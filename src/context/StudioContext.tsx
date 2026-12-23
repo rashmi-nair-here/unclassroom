@@ -592,10 +592,27 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       pushNotice('success', 'Signed in with Google.');
       return true;
     } catch (err) {
-      const message =
-        err instanceof Error && err.message.includes('popup-closed')
-          ? 'Sign-in window closed before completing.'
-          : 'Could not complete Google sign-in. Please allow pop-ups and try again.';
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      console.error('Google sign-in failed:', code || err);
+
+      let message = 'Could not complete Google sign-in. Please try again.';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        message = 'Sign-in window closed before completing.';
+      } else if (code === 'auth/popup-blocked') {
+        message = 'Pop-up was blocked by your browser. Please allow pop-ups for this site and try again.';
+      } else if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        message = `Google sign-in is blocked because "${host}" is not yet in Firebase Authorized Domains. Add it in Firebase Console → Authentication → Settings.`;
+      } else if (code === 'auth/operation-not-allowed') {
+        message = 'Google sign-in is not enabled in Firebase Authentication settings yet.';
+      } else if (code === 'auth/network-request-failed') {
+        message = 'Network error during Google sign-in. Check your connection and try again.';
+      } else if (code) {
+        message = `Could not complete Google sign-in (${code}).`;
+      }
       pushNotice('error', message);
       return false;
     }
@@ -673,14 +690,20 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const path = `responses/${auth.currentUser.uid}/${responseId}.${ext}`;
       const fileRef = storageRef(storage, path);
 
+      const baseContentType = (
+        input.mimeType.split(';')[0]?.trim() ||
+        (input.mediaType === 'video' ? 'video/webm' : 'audio/webm')
+      );
+
       let downloadUrl = '';
       try {
         downloadUrl = await new Promise<string>((resolve, reject) => {
           const uploadTask = uploadBytesResumable(fileRef, input.blob, {
-            contentType: input.mimeType || (input.mediaType === 'video' ? 'video/webm' : 'audio/webm'),
+            contentType: baseContentType,
             customMetadata: {
               status: 'pending',
               durationSec: String(clampedDuration),
+              mediaType: input.mediaType,
             },
           });
           uploadTask.on(
@@ -715,7 +738,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           storagePath: path,
           downloadUrl,
           durationSec: clampedDuration,
-          mimeType: (input.mimeType || 'audio/webm').slice(0, 100),
+          mimeType: baseContentType.slice(0, 100),
           consentGiven: input.consentGiven,
           status: 'pending',
           upvotesCount: 0,
@@ -733,7 +756,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         if (isStaff) await refreshAdminData();
         return true;
       } catch (err) {
-        pushNotice('error', 'Saved audio file, but could not record metadata.');
+        pushNotice('error', 'Saved recording file, but could not record metadata.');
         handleFirestoreError(err, OperationType.CREATE, `mediaResponses/${responseId}`);
       }
     },

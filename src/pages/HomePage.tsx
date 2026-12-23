@@ -127,10 +127,10 @@ export function HomePage({ onNavigate, onOpenPost }: HomePageProps) {
                 <Mic className="w-5 h-5" aria-hidden="true" />
               </div>
               <h2 className="font-sans font-bold text-xl text-[#00165f]">
-                02. Voice Booth
+                02. Voice &amp; Video Booth
               </h2>
               <p className="text-sm text-[#172444] mt-2 leading-relaxed">
-                Record a 30 to 60 second audio response to our monthly prompt right in your browser.
+                Record a 30 to 60 second audio or video response to our monthly prompt right in your browser.
               </p>
             </div>
             <button

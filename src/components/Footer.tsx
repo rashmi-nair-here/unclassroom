@@ -76,7 +76,7 @@ export function Footer({ onNavigate, onOpenJar }: FooterProps) {
               onClick={() => onNavigate('studio', 'booth')}
               className="text-[#fffff0]/90 hover:text-[#ffcc33] cursor-pointer"
             >
-              Voice Booth
+              Voice &amp; Video Booth
             </button>
             <button
               type="button"

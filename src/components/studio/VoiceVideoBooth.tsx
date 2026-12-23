@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Mic,
+  Video,
+  VideoOff,
   Square,
   RotateCcw,
   Upload,
@@ -8,12 +10,38 @@ import {
   ThumbsUp,
   AlertCircle,
   CheckCircle2,
+  FlipHorizontal2,
+  Camera,
 } from 'lucide-react';
 import { FlagDialog } from '../FlagDialog';
 import { useStudio } from '../../context/StudioContext';
 import { checkContentSafety } from '../../lib/moderation';
 import { formatRelativeTime } from '../../lib/firebase';
 import { FIELD_LIMITS, type MediaResponseItem } from '../../types/studio';
+
+type BoothMode = 'audio' | 'video';
+type VideoQuality = '480p' | '720p';
+type GalleryFilter = 'all' | 'audio' | 'video';
+
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // Matches storage.rules 25 MB limit
+
+const VIDEO_PRESETS: Record<
+  VideoQuality,
+  { label: string; width: number; height: number; videoBitsPerSecond: number }
+> = {
+  '480p': {
+    label: '480p (Compact)',
+    width: 854,
+    height: 480,
+    videoBitsPerSecond: 900_000,
+  },
+  '720p': {
+    label: '720p (HD)',
+    width: 1280,
+    height: 720,
+    videoBitsPerSecond: 1_800_000,
+  },
+};
 
 function detectBestAudioMimeType(): string {
   if (typeof MediaRecorder === 'undefined') return '';
@@ -29,11 +57,33 @@ function detectBestAudioMimeType(): string {
   return '';
 }
 
+function detectBestVideoMimeType(): string {
+  if (typeof MediaRecorder === 'undefined') return '';
+  const candidates = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm;codecs=vp9',
+    'video/webm',
+    'video/mp4',
+  ];
+  for (const type of candidates) {
+    if (MediaRecorder.isTypeSupported(type)) return type;
+  }
+  return '';
+}
+
 function formatClock(sec: number): string {
   const clamped = Math.max(0, Math.floor(sec));
   const m = Math.floor(clamped / 60);
   const s = clamped % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function VoiceVideoBooth() {
@@ -51,6 +101,14 @@ export function VoiceVideoBooth() {
     flagItem,
   } = useStudio();
 
+  const [mode, setMode] = useState<BoothMode>('audio');
+  const [videoQuality, setVideoQuality] = useState<VideoQuality>('720p');
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [mirrorPreview, setMirrorPreview] = useState(true);
+  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
+  const [previewActive, setPreviewActive] = useState(false);
+
   const [promptOverride, setPromptOverride] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -58,6 +116,7 @@ export function VoiceVideoBooth() {
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
   const [recordedMime, setRecordedMime] = useState('');
   const [recordedDuration, setRecordedDuration] = useState(0);
+  const [recordedMode, setRecordedMode] = useState<BoothMode>('audio');
   const [mediaError, setMediaError] = useState('');
   const [audioLevels, setAudioLevels] = useState<number[]>(() => Array(24).fill(0.12));
 
@@ -68,6 +127,7 @@ export function VoiceVideoBooth() {
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
   const [flagTarget, setFlagTarget] = useState<MediaResponseItem | null>(null);
+  const [galleryFilter, setGalleryFilter] = useState<GalleryFilter>('all');
 
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -76,6 +136,8 @@ export function VoiceVideoBooth() {
   const rafRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const elapsedRef = useRef(0);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const recordedUrlRef = useRef<string | null>(null);
 
   const activePrompt = promptOverride ?? settings.boothPrompt;
 
@@ -92,7 +154,7 @@ export function VoiceVideoBooth() {
     }
   }, [user, authorName]);
 
-  const stopTracks = () => {
+  const stopAnalyserAndTimer = useCallback(() => {
     if (timerRef.current) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
@@ -105,20 +167,86 @@ export function VoiceVideoBooth() {
       void audioCtxRef.current.close().catch(() => null);
       audioCtxRef.current = null;
     }
+  }, []);
+
+  const stopTracks = useCallback(() => {
+    stopAnalyserAndTimer();
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
-  };
+    if (previewVideoRef.current) {
+      previewVideoRef.current.srcObject = null;
+    }
+    setPreviewActive(false);
+  }, [stopAnalyserAndTimer]);
+
+  const revokeRecordedUrl = useCallback(() => {
+    if (recordedUrlRef.current) {
+      URL.revokeObjectURL(recordedUrlRef.current);
+      recordedUrlRef.current = null;
+    }
+    setRecordedUrl(null);
+  }, []);
 
   useEffect(() => {
     return () => {
       stopTracks();
-      if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+      revokeRecordedUrl();
     };
-  }, [recordedUrl]);
+  }, [stopTracks, revokeRecordedUrl]);
 
-  const resetRecording = () => {
+  // Attach live stream to the preview <video> whenever it mounts or updates
+  useEffect(() => {
+    const videoEl = previewVideoRef.current;
+    if (videoEl && streamRef.current && (previewActive || recording) && mode === 'video') {
+      if (videoEl.srcObject !== streamRef.current) {
+        videoEl.srcObject = streamRef.current;
+      }
+      void videoEl.play().catch(() => null);
+    }
+  }, [previewActive, recording, mode]);
+
+  const refreshVideoDevices = useCallback(async () => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cameras = devices.filter((d) => d.kind === 'videoinput');
+      setVideoDevices(cameras);
+      if (cameras.length > 0 && !selectedDeviceId) {
+        setSelectedDeviceId(cameras[0].deviceId);
+      }
+    } catch {
+      // Ignore device enumeration errors
+    }
+  }, [selectedDeviceId]);
+
+  const attachAudioVisualizer = (stream: MediaStream) => {
+    try {
+      const ctx = new AudioContext();
+      audioCtxRef.current = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 64;
+      source.connect(analyser);
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+      const updateBars = () => {
+        analyser.getByteFrequencyData(dataArray);
+        const next = Array.from({ length: 24 }, (_, idx) => {
+          const v = dataArray[idx % dataArray.length] ?? 0;
+          return Math.max(0.1, v / 255);
+        });
+        setAudioLevels(next);
+        rafRef.current = window.requestAnimationFrame(updateBars);
+      };
+      rafRef.current = window.requestAnimationFrame(updateBars);
+    } catch {
+      // Visualizer is progressive enhancement only.
+    }
+  };
+
+  const resetRecording = useCallback(() => {
     stopTracks();
     setRecording(false);
     setElapsedSec(0);
@@ -128,72 +256,163 @@ export function VoiceVideoBooth() {
     setMediaError('');
     setUploadPct(0);
     setAudioLevels(Array(24).fill(0.12));
-    if (recordedUrl) {
-      URL.revokeObjectURL(recordedUrl);
-      setRecordedUrl(null);
+    revokeRecordedUrl();
+  }, [stopTracks, revokeRecordedUrl]);
+
+  const handleModeSwitch = (nextMode: BoothMode) => {
+    if (nextMode === mode) return;
+    if (recording && recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+    }
+    resetRecording();
+    setMode(nextMode);
+    if (nextMode === 'video') {
+      void refreshVideoDevices();
     }
   };
 
-  const stopRecording = () => {
+  const requestStream = async (
+    targetMode: BoothMode,
+    overrideDeviceId?: string,
+    overrideFacing?: 'user' | 'environment'
+  ): Promise<MediaStream> => {
+    if (targetMode === 'audio') {
+      return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    }
+    const preset = VIDEO_PRESETS[videoQuality];
+    const deviceIdToUse = overrideDeviceId ?? selectedDeviceId;
+    const facingToUse = overrideFacing ?? facingMode;
+
+    const videoConstraints: MediaTrackConstraints = deviceIdToUse
+      ? {
+          deviceId: { exact: deviceIdToUse },
+          width: { ideal: preset.width },
+          height: { ideal: preset.height },
+        }
+      : {
+          facingMode: { ideal: facingToUse },
+          width: { ideal: preset.width },
+          height: { ideal: preset.height },
+        };
+
+    return navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: videoConstraints,
+    });
+  };
+
+  const startCameraPreview = async (
+    overrideDeviceId?: string,
+    overrideFacing?: 'user' | 'environment'
+  ) => {
+    setMediaError('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setMediaError('Your browser does not support camera recording here.');
+      return;
+    }
+    stopTracks();
+    revokeRecordedUrl();
+    setRecordedBlob(null);
+    setRecordedDuration(0);
+
+    try {
+      const stream = await requestStream('video', overrideDeviceId, overrideFacing);
+      streamRef.current = stream;
+      setPreviewActive(true);
+      attachAudioVisualizer(stream);
+      await refreshVideoDevices();
+    } catch (err) {
+      stopTracks();
+      const msg =
+        err instanceof Error && err.name === 'NotAllowedError'
+          ? 'Camera or microphone permission was denied. Please allow access and try again.'
+          : err instanceof Error && err.name === 'NotFoundError'
+            ? 'No camera found on this device. Switch to Audio only to record your voice.'
+            : 'Could not turn on the camera. Check that no other app is using it.';
+      setMediaError(msg);
+    }
+  };
+
+  const stopRecording = useCallback(() => {
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       recorderRef.current.stop();
     }
     setRecording(false);
     stopTracks();
-  };
+  }, [stopTracks]);
 
   const startRecording = async () => {
-    resetRecording();
+    setMediaError('');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setMediaError('Your browser does not support audio recording here.');
+      setMediaError(
+        `Your browser does not support ${mode === 'video' ? 'video' : 'audio'} recording here.`
+      );
       return;
     }
 
+    // Reuse an active camera preview stream if available in video mode
+    const canReusePreview =
+      mode === 'video' &&
+      previewActive &&
+      streamRef.current &&
+      streamRef.current.getTracks().some((t) => t.readyState === 'live');
+
+    if (!canReusePreview) {
+      resetRecording();
+    } else {
+      revokeRecordedUrl();
+      setRecordedBlob(null);
+      setRecordedDuration(0);
+      setUploadPct(0);
+    }
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: false,
-      });
-      streamRef.current = stream;
-
-      try {
-        const ctx = new AudioContext();
-        audioCtxRef.current = ctx;
-        const source = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 64;
-        source.connect(analyser);
-        const dataArray = new Uint8Array(analyser.frequencyBinCount);
-
-        const updateBars = () => {
-          analyser.getByteFrequencyData(dataArray);
-          const next = Array.from({ length: 24 }, (_, idx) => {
-            const v = dataArray[idx % dataArray.length] ?? 0;
-            return Math.max(0.1, v / 255);
-          });
-          setAudioLevels(next);
-          rafRef.current = window.requestAnimationFrame(updateBars);
-        };
-        rafRef.current = window.requestAnimationFrame(updateBars);
-      } catch {
-        // Visualizer is progressive enhancement only.
+      let stream = streamRef.current;
+      if (!canReusePreview || !stream) {
+        stream = await requestStream(mode);
+        streamRef.current = stream;
+        if (mode === 'video') {
+          setPreviewActive(true);
+          void refreshVideoDevices();
+        }
+        attachAudioVisualizer(stream);
       }
 
-      const mimeType = detectBestAudioMimeType();
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
+      const mimeType =
+        mode === 'video' ? detectBestVideoMimeType() : detectBestAudioMimeType();
+      const recorderOptions: MediaRecorderOptions = {};
+      if (mimeType) recorderOptions.mimeType = mimeType;
+      if (mode === 'video') {
+        recorderOptions.videoBitsPerSecond = VIDEO_PRESETS[videoQuality].videoBitsPerSecond;
+        recorderOptions.audioBitsPerSecond = 96_000;
+      }
 
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, recorderOptions);
+      } catch {
+        // Fallback if browser rejects bitrate or mimeType option
+        recorder = mimeType
+          ? new MediaRecorder(stream, { mimeType })
+          : new MediaRecorder(stream);
+      }
+
+      const captureMode = mode;
       chunksRef.current = [];
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
       };
       recorder.onstop = () => {
-        const finalMime = recorder.mimeType || mimeType || 'audio/webm';
+        const finalMime =
+          recorder.mimeType ||
+          mimeType ||
+          (captureMode === 'video' ? 'video/webm' : 'audio/webm');
         const blob = new Blob(chunksRef.current, { type: finalMime });
         const url = URL.createObjectURL(blob);
+        recordedUrlRef.current = url;
         setRecordedBlob(blob);
         setRecordedMime(finalMime);
+        setRecordedMode(captureMode);
         setRecordedUrl(url);
         setRecordedDuration(elapsedRef.current);
       };
@@ -202,6 +421,7 @@ export function VoiceVideoBooth() {
       recorder.start(250);
       setRecording(true);
       elapsedRef.current = 0;
+      setElapsedSec(0);
 
       timerRef.current = window.setInterval(() => {
         elapsedRef.current += 1;
@@ -214,9 +434,34 @@ export function VoiceVideoBooth() {
       stopTracks();
       const msg =
         err instanceof Error && err.name === 'NotAllowedError'
-          ? 'Microphone permission was denied. Please allow microphone access and try again.'
-          : 'Could not start recording. Check that a microphone is connected.';
+          ? mode === 'video'
+            ? 'Camera or microphone permission was denied. Please allow access and try again.'
+            : 'Microphone permission was denied. Please allow microphone access and try again.'
+          : err instanceof Error && err.name === 'NotFoundError'
+            ? mode === 'video'
+              ? 'No camera or microphone found. Try switching to Audio only.'
+              : 'No microphone found on this device.'
+            : mode === 'video'
+              ? 'Could not start video recording. Check that a camera and microphone are connected.'
+              : 'Could not start recording. Check that a microphone is connected.';
       setMediaError(msg);
+    }
+  };
+
+  const handleCameraChange = (deviceId: string) => {
+    setSelectedDeviceId(deviceId);
+    if (previewActive && !recording && mode === 'video') {
+      void startCameraPreview(deviceId);
+    }
+  };
+
+  const handleFlipCamera = () => {
+    const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+    setFacingMode(nextFacing);
+    setSelectedDeviceId('');
+    setMirrorPreview(nextFacing === 'user');
+    if (previewActive && !recording && mode === 'video') {
+      void startCameraPreview('', nextFacing);
     }
   };
 
@@ -224,6 +469,7 @@ export function VoiceVideoBooth() {
     recordedDuration >= FIELD_LIMITS.durationSec.min &&
     recordedDuration <= FIELD_LIMITS.durationSec.max;
 
+  const fileSizeValid = !recordedBlob || recordedBlob.size <= MAX_UPLOAD_BYTES;
   const progressPct = Math.min(100, (elapsedSec / FIELD_LIMITS.durationSec.max) * 100);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -234,6 +480,10 @@ export function VoiceVideoBooth() {
       setMediaError(
         `Recordings must be between ${FIELD_LIMITS.durationSec.min} and ${FIELD_LIMITS.durationSec.max} seconds.`
       );
+      return;
+    }
+    if (!fileSizeValid) {
+      setMediaError('This file exceeds the 25 MB upload limit. Try recording at 480p (Compact).');
       return;
     }
     if (caption.trim().length < FIELD_LIMITS.mediaCaption.min) {
@@ -262,7 +512,7 @@ export function VoiceVideoBooth() {
       const ok = await submitMediaResponse({
         blob: recordedBlob,
         mimeType: recordedMime,
-        mediaType: 'audio',
+        mediaType: recordedMode,
         durationSec: recordedDuration,
         caption: caption.trim(),
         authorName: authorName.trim() || user?.displayName?.split(' ')[0] || 'Reader',
@@ -281,8 +531,17 @@ export function VoiceVideoBooth() {
     }
   };
 
-  const gallery = useMemo(
-    () => approvedMedia.filter((item) => item.mediaType === 'audio'),
+  const gallery = useMemo(() => {
+    if (galleryFilter === 'all') return approvedMedia;
+    return approvedMedia.filter((item) => item.mediaType === galleryFilter);
+  }, [approvedMedia, galleryFilter]);
+
+  const audioCount = useMemo(
+    () => approvedMedia.filter((i) => i.mediaType === 'audio').length,
+    [approvedMedia]
+  );
+  const videoCount = useMemo(
+    () => approvedMedia.filter((i) => i.mediaType === 'video').length,
     [approvedMedia]
   );
 
@@ -291,50 +550,236 @@ export function VoiceVideoBooth() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Recorder Studio */}
         <div className="lg:col-span-7 uc-card p-7 lg:p-8 space-y-6">
-          <div>
-            <h2 className="font-sans font-bold text-2xl leading-snug text-[#cf302b] max-w-xl">
-              “{activePrompt}”
-            </h2>
-            {promptOverride && (
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div>
+              <h2 className="font-sans font-bold text-2xl leading-snug text-[#cf302b] max-w-xl">
+                “{activePrompt}”
+              </h2>
+              {promptOverride && (
+                <button
+                  type="button"
+                  onClick={() => setPromptOverride(null)}
+                  className="text-xs font-semibold text-[#00165f] underline mt-2 cursor-pointer"
+                >
+                  Return to monthly prompt
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Mode Switcher: Audio vs Video + Audio */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="group"
+              aria-label="Recording mode"
+              className="inline-flex rounded-[10px] border-2 border-[#00165f]/25 bg-[#fffff0] p-1 gap-1"
+            >
               <button
                 type="button"
-                onClick={() => setPromptOverride(null)}
-                className="text-xs font-semibold text-[#00165f] underline mt-2 cursor-pointer"
+                disabled={recording}
+                onClick={() => handleModeSwitch('audio')}
+                aria-pressed={mode === 'audio'}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 ${
+                  mode === 'audio'
+                    ? 'bg-[#00165f] text-[#ffcc33]'
+                    : 'text-[#141414] hover:bg-[#1414141d]'
+                }`}
               >
-                Return to monthly prompt
+                <Mic className="w-3.5 h-3.5" aria-hidden="true" />
+                Audio only
               </button>
+              <button
+                type="button"
+                disabled={recording}
+                onClick={() => handleModeSwitch('video')}
+                aria-pressed={mode === 'video'}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 ${
+                  mode === 'video'
+                    ? 'bg-[#00165f] text-[#ffcc33]'
+                    : 'text-[#141414] hover:bg-[#1414141d]'
+                }`}
+              >
+                <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                Video + Audio
+              </button>
+            </div>
+
+            {mode === 'video' && (
+              <span className="text-xs font-mono text-[#172444]">
+                {VIDEO_PRESETS[videoQuality].label} · max 25 MB
+              </span>
             )}
           </div>
 
-          {/* Live Audio Capture or Playback Surface */}
-          <div className="bg-[#141414] rounded-[16px] overflow-hidden border-2 border-[#00165f] relative">
-            <div className="px-6 py-10 flex flex-col items-center justify-center gap-5">
-              {!recordedUrl ? (
-                <div
-                  aria-label="Audio level meter"
-                  className="w-full max-w-md h-20 flex items-end justify-center gap-1.5"
+          {/* Video Options Bar */}
+          {mode === 'video' && (
+            <div className="flex flex-wrap items-center gap-2.5 bg-[#fffff0] border border-[#00165f]/20 rounded-[12px] p-3">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#00165f]">
+                <span>Quality</span>
+                <select
+                  value={videoQuality}
+                  disabled={recording}
+                  onChange={(e) => setVideoQuality(e.target.value as VideoQuality)}
+                  className="rounded-[8px] border border-[#141414]/25 bg-white px-2.5 py-1.5 text-xs font-medium text-[#141414] disabled:opacity-50"
                 >
-                  {audioLevels.map((lvl, idx) => (
-                    <div
-                      key={idx}
-                      style={{ height: `${Math.round(lvl * 100)}%` }}
-                      className={`w-2 rounded-full transition-all duration-100 ${
-                        recording ? 'bg-[#ffcc33]' : 'bg-[#fffff0]/25'
-                      }`}
-                    />
-                  ))}
-                </div>
+                  <option value="480p">480p (Compact)</option>
+                  <option value="720p">720p (HD)</option>
+                </select>
+              </label>
+
+              {videoDevices.length > 1 ? (
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#00165f] max-w-full">
+                  <span>Camera</span>
+                  <select
+                    value={selectedDeviceId}
+                    disabled={recording}
+                    onChange={(e) => handleCameraChange(e.target.value)}
+                    className="rounded-[8px] border border-[#141414]/25 bg-white px-2.5 py-1.5 text-xs font-medium text-[#141414] max-w-[190px] truncate disabled:opacity-50"
+                  >
+                    {videoDevices.map((dev, idx) => (
+                      <option key={dev.deviceId} value={dev.deviceId}>
+                        {dev.label || `Camera ${idx + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               ) : (
-                <audio src={recordedUrl} controls className="w-full max-w-md" />
+                <button
+                  type="button"
+                  disabled={recording}
+                  onClick={handleFlipCamera}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-[#141414]/25 bg-white text-xs font-semibold text-[#141414] hover:border-[#00165f] cursor-pointer disabled:opacity-50"
+                >
+                  <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                  {facingMode === 'user' ? 'Front camera' : 'Rear camera'}
+                </button>
               )}
-              <p className="text-xs text-[#fffff0]/80 text-center">
-                {recording
-                  ? 'Listening — speak naturally and close around one minute.'
-                  : recordedUrl
-                    ? 'Playback ready — listen back before sending.'
-                    : 'Aim for 30 to 60 seconds in a quiet room.'}
-              </p>
+
+              <button
+                type="button"
+                onClick={() => setMirrorPreview((prev) => !prev)}
+                aria-pressed={mirrorPreview}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-xs font-semibold transition-colors cursor-pointer ${
+                  mirrorPreview
+                    ? 'bg-[#00165f] text-[#ffcc33] border-[#00165f]'
+                    : 'bg-white text-[#141414] border-[#141414]/25 hover:border-[#00165f]'
+                }`}
+              >
+                <FlipHorizontal2 className="w-3.5 h-3.5" aria-hidden="true" />
+                Mirror
+              </button>
             </div>
+          )}
+
+          {/* Live Capture or Playback Surface */}
+          <div className="bg-[#141414] rounded-[16px] overflow-hidden border-2 border-[#00165f] relative">
+            {mode === 'video' ? (
+              <div className="flex flex-col">
+                <div className="relative aspect-video w-full bg-black flex items-center justify-center overflow-hidden">
+                  {recordedUrl && recordedMode === 'video' ? (
+                    <video
+                      src={recordedUrl}
+                      controls
+                      playsInline
+                      className="w-full h-full object-contain bg-black"
+                    />
+                  ) : previewActive || recording ? (
+                    <>
+                      <video
+                        ref={previewVideoRef}
+                        autoPlay
+                        muted
+                        playsInline
+                        className={`w-full h-full object-cover ${
+                          mirrorPreview ? '-scale-x-100' : ''
+                        }`}
+                      />
+                      {recording && (
+                        <div className="absolute top-3 left-3 inline-flex items-center gap-2 bg-[#141414]/80 text-[#fffff0] px-3 py-1 rounded-full text-xs font-mono tabular-nums">
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#cf302b] animate-pulse" />
+                          <span>REC · {formatClock(elapsedSec)}</span>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="px-6 py-10 text-center space-y-3">
+                      <VideoOff
+                        className="w-10 h-10 text-[#fffff0]/40 mx-auto"
+                        aria-hidden="true"
+                      />
+                      <p className="text-xs text-[#fffff0]/75 max-w-xs mx-auto">
+                        Preview your framing first, or tap Start recording to open your camera and mic together.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void startCameraPreview()}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#ffcc33] text-[#141414] text-xs font-semibold hover:bg-[#fffff0] transition-colors cursor-pointer"
+                      >
+                        <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                        Preview camera
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Compact mic level bar under video */}
+                <div className="px-5 py-3 flex items-center justify-between gap-4 border-t border-[#fffff0]/10">
+                  <div
+                    aria-label="Microphone level meter"
+                    className="flex-1 h-5 flex items-end gap-1"
+                  >
+                    {audioLevels.slice(0, 18).map((lvl, idx) => (
+                      <div
+                        key={idx}
+                        style={{ height: `${Math.round(lvl * 100)}%` }}
+                        className={`flex-1 max-w-[8px] rounded-full transition-all duration-100 ${
+                          recording || previewActive ? 'bg-[#ffcc33]' : 'bg-[#fffff0]/20'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[#fffff0]/75 shrink-0">
+                    {recording
+                      ? 'Recording video + audio'
+                      : recordedUrl && recordedMode === 'video'
+                        ? recordedBlob
+                          ? `Ready · ${formatFileSize(recordedBlob.size)}`
+                          : 'Playback ready'
+                        : previewActive
+                          ? 'Camera live'
+                          : '30–60 sec clip'}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="px-6 py-10 flex flex-col items-center justify-center gap-5">
+                {!(recordedUrl && recordedMode === 'audio') ? (
+                  <div
+                    aria-label="Audio level meter"
+                    className="w-full max-w-md h-20 flex items-end justify-center gap-1.5"
+                  >
+                    {audioLevels.map((lvl, idx) => (
+                      <div
+                        key={idx}
+                        style={{ height: `${Math.round(lvl * 100)}%` }}
+                        className={`w-2 rounded-full transition-all duration-100 ${
+                          recording ? 'bg-[#ffcc33]' : 'bg-[#fffff0]/25'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <audio src={recordedUrl} controls className="w-full max-w-md" />
+                )}
+                <p className="text-xs text-[#fffff0]/80 text-center">
+                  {recording
+                    ? 'Listening — speak naturally and close around one minute.'
+                    : recordedUrl && recordedMode === 'audio'
+                      ? `Playback ready${recordedBlob ? ` (${formatFileSize(recordedBlob.size)})` : ''} — listen back before sending.`
+                      : 'Aim for 30 to 60 seconds in a quiet room.'}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Timer & Progress */}
@@ -355,7 +800,9 @@ export function VoiceVideoBooth() {
                 className="absolute top-0 bottom-0 left-1/2 w-[2px] bg-[#141414]/45 dark:bg-[#fffff0]/45 z-10"
               />
               <div
-                style={{ width: `${recordedUrl ? Math.min(100, (recordedDuration / 60) * 100) : progressPct}%` }}
+                style={{
+                  width: `${recordedUrl ? Math.min(100, (recordedDuration / 60) * 100) : progressPct}%`,
+                }}
                 className={`h-full transition-all duration-200 ${
                   (recordedUrl ? recordedDuration : elapsedSec) >= 30
                     ? 'bg-[#00165f] dark:bg-[#ffcc33]'
@@ -373,8 +820,16 @@ export function VoiceVideoBooth() {
                 onClick={() => void startRecording()}
                 className="uc-btn-red inline-flex items-center gap-2 px-5 py-2.5 text-sm cursor-pointer"
               >
-                <Mic className="w-4 h-4" aria-hidden="true" />
-                {recordedUrl ? 'Record again' : 'Start recording'}
+                {mode === 'video' ? (
+                  <Video className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Mic className="w-4 h-4" aria-hidden="true" />
+                )}
+                {recordedUrl && recordedMode === mode
+                  ? 'Record again'
+                  : mode === 'video'
+                    ? 'Start video recording'
+                    : 'Start recording'}
               </button>
             ) : (
               <button
@@ -384,6 +839,17 @@ export function VoiceVideoBooth() {
               >
                 <Square className="w-4 h-4" aria-hidden="true" />
                 Stop recording
+              </button>
+            )}
+
+            {mode === 'video' && previewActive && !recording && (
+              <button
+                type="button"
+                onClick={stopTracks}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#141414] border-2 border-[#141414]/25 bg-[#fffff0] rounded-[10px] hover:border-[#00165f] cursor-pointer"
+              >
+                <VideoOff className="w-4 h-4" aria-hidden="true" />
+                Stop preview
               </button>
             )}
 
@@ -449,7 +915,9 @@ export function VoiceVideoBooth() {
                 className="mt-0.5 accent-[#00165f]"
               />
               <span>
-                I confirm this recording is my own voice and grant Unclassroom permission to review and feature it after moderation.
+                {recordedMode === 'video' || mode === 'video'
+                  ? 'I confirm this recording features my own voice and likeness and grant Unclassroom permission to review and feature it after moderation.'
+                  : 'I confirm this recording is my own voice and grant Unclassroom permission to review and feature it after moderation.'}
               </span>
             </label>
 
@@ -461,7 +929,8 @@ export function VoiceVideoBooth() {
                 className="mt-0.5 accent-[#00165f]"
               />
               <span>
-                If I am under 18, I confirm I have a parent or guardian&apos;s permission to submit this audio recording.
+                If I am under 18, I confirm I have a parent or guardian&apos;s permission to submit this{' '}
+                {recordedMode === 'video' || mode === 'video' ? 'video' : 'audio'} recording.
               </span>
             </label>
           </div>
@@ -475,10 +944,23 @@ export function VoiceVideoBooth() {
             </div>
           )}
 
-          {recordedUrl && durationValid && (
+          {recordedUrl && !fileSizeValid && (
+            <div className="flex items-start gap-2 text-xs text-[#6B1714] bg-[#FADBD8] border border-[#cf302b] rounded-[10px] px-3.5 py-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                File size is {recordedBlob ? formatFileSize(recordedBlob.size) : ''}, which exceeds the 25 MB limit. Try recording again at 480p (Compact).
+              </span>
+            </div>
+          )}
+
+          {recordedUrl && durationValid && fileSizeValid && (
             <div className="flex items-center gap-2 text-xs font-semibold text-[#1E5631]">
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Duration check passed ({formatClock(recordedDuration)}).</span>
+              <span>
+                Ready to send ({recordedMode === 'video' ? 'Video' : 'Audio'} ·{' '}
+                {formatClock(recordedDuration)}
+                {recordedBlob ? ` · ${formatFileSize(recordedBlob.size)}` : ''}).
+              </span>
             </div>
           )}
 
@@ -506,7 +988,14 @@ export function VoiceVideoBooth() {
 
           <button
             type="submit"
-            disabled={uploading || !recordedUrl || !durationValid || !consent || !guardianConsent}
+            disabled={
+              uploading ||
+              !recordedUrl ||
+              !durationValid ||
+              !fileSizeValid ||
+              !consent ||
+              !guardianConsent
+            }
             className="uc-btn w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm disabled:opacity-45 cursor-pointer"
           >
             <Upload className="w-4 h-4" aria-hidden="true" />
@@ -517,14 +1006,45 @@ export function VoiceVideoBooth() {
 
       {/* Published Booth Archive */}
       <section className="pt-8 border-t-2 border-[#141414]/15">
-        <h3 className="font-display text-2xl text-[#cf302b] mb-2">Reader dispatches</h3>
-        <p className="text-xs text-[#172444] mb-6">
-          Approved voice recordings play below. Recordings remain private until cleared by a moderator.
-        </p>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          <div>
+            <h3 className="font-display text-2xl text-[#cf302b] mb-2">Reader dispatches</h3>
+            <p className="text-xs text-[#172444]">
+              Approved audio and video recordings play below. Submissions remain private until cleared by a moderator.
+            </p>
+          </div>
+
+          {approvedMedia.length > 0 && (
+            <div className="inline-flex items-center gap-1.5">
+              {(
+                [
+                  ['all', `All (${approvedMedia.length})`],
+                  ['audio', `Audio (${audioCount})`],
+                  ['video', `Video (${videoCount})`],
+                ] as const
+              ).map(([filterId, label]) => (
+                <button
+                  key={filterId}
+                  type="button"
+                  onClick={() => setGalleryFilter(filterId)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] border transition-colors cursor-pointer ${
+                    galleryFilter === filterId
+                      ? 'bg-[#00165f] text-[#ffcc33] border-[#00165f]'
+                      : 'bg-[#fffff0] text-[#172444] border-[#141414]/20 hover:bg-[#1414141d]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {gallery.length === 0 ? (
           <div className="uc-card p-10 text-center text-sm text-[#172444]">
-            No dispatches have been published yet. Record the first 30 to 60 second audio response above.
+            {approvedMedia.length === 0
+              ? 'No dispatches have been published yet. Record the first 30 to 60 second audio or video response above.'
+              : `No approved ${galleryFilter} dispatches yet.`}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -533,17 +1053,18 @@ export function VoiceVideoBooth() {
               const voted = Boolean(userUpvotes[voteKey]);
               const flagged = Boolean(userFlags[voteKey]);
               return (
-                <article
-                  key={item.id}
-                  className="uc-card p-6 flex flex-col gap-4"
-                >
+                <article key={item.id} className="uc-card p-6 flex flex-col gap-4">
                   <div className="text-xs font-mono text-[#00165f] font-semibold">
-                    <span>Audio</span>
-                    <span aria-hidden="true" className="mx-1.5">·</span>
+                    <span>{item.mediaType === 'video' ? 'Video' : 'Audio'}</span>
+                    <span aria-hidden="true" className="mx-1.5">
+                      ·
+                    </span>
                     <span className="tabular-nums">{formatClock(item.durationSec)}</span>
                     {item.status !== 'approved' && (
                       <>
-                        <span aria-hidden="true" className="mx-1.5">·</span>
+                        <span aria-hidden="true" className="mx-1.5">
+                          ·
+                        </span>
                         <span>Awaiting review</span>
                       </>
                     )}
@@ -551,7 +1072,22 @@ export function VoiceVideoBooth() {
                   <p className="font-sans font-bold text-lg text-[#141414] leading-snug">
                     {item.caption}
                   </p>
-                  <audio src={item.downloadUrl} controls preload="metadata" className="w-full" />
+                  {item.mediaType === 'video' ? (
+                    <video
+                      src={item.downloadUrl}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="w-full aspect-video rounded-[12px] bg-black"
+                    />
+                  ) : (
+                    <audio
+                      src={item.downloadUrl}
+                      controls
+                      preload="metadata"
+                      className="w-full"
+                    />
+                  )}
                   <div className="pt-3 border-t border-[#141414]/15 flex items-center justify-between text-xs text-[#172444]">
                     <span>
                       {item.authorName} · {formatRelativeTime(item.createdAt?.toDate())}

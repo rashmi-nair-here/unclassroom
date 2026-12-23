@@ -41,7 +41,7 @@ type QueueFilter = 'all' | 'questions' | 'mediaResponses' | 'stances';
 const STUDIO_ENGAGE_LABELS: Record<string, string> = {
   jar: 'Question Jar',
   stance: 'Agreement Slider',
-  booth: 'Voice Booth',
+  booth: 'Voice & Video Booth',
   prompts: 'Prompt Bank',
   share: 'Article Shares',
 };
@@ -926,7 +926,7 @@ export function AdminPage() {
                   </h2>
                   {analytics.studioByTarget.length === 0 ? (
                     <p className="text-sm text-[#172444]">
-                      No Question Jar, Agreement Slider, Voice Booth, or share actions recorded yet.
+                      No Question Jar, Agreement Slider, Voice &amp; Video Booth, or share actions recorded yet.
                     </p>
                   ) : (
                     (() => {
@@ -1367,7 +1367,7 @@ export function AdminPage() {
 
             <label className="block">
               <span className="block text-xs font-semibold text-[#172444] mb-1.5">
-                Monthly Voice Booth prompt
+                Monthly Voice &amp; Video Booth prompt
               </span>
               <input
                 type="text"
@@ -1489,8 +1489,8 @@ export function AdminPage() {
               <li>
                 <strong>Firebase Storage Rules:</strong> Enable Firebase Storage in the
                 Firebase Console and deploy{' '}
-                <span className="font-mono text-xs">storage.rules</span> so Voice Booth
-                audio clips (30–60s, max 25 MB) upload safely under{' '}
+                <span className="font-mono text-xs">storage.rules</span> so Voice &amp; Video Booth
+                clips (30–60s, max 25 MB) upload safely under{' '}
                 <span className="font-mono text-xs">responses/{'{uid}'}/</span>.
               </li>
               <li>
