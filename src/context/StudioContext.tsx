@@ -596,10 +596,14 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: unknown }).code ?? '')
           : '';
-      console.error('Google sign-in failed:', code || err);
+      const isUserCancel =
+        code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
+      if (!isUserCancel) {
+        console.error('Google sign-in failed:', code || err);
+      }
 
       let message = 'Could not complete Google sign-in. Please try again.';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      if (isUserCancel) {
         message = 'Sign-in window closed before completing.';
       } else if (code === 'auth/popup-blocked') {
         message = 'Pop-up was blocked by your browser. Please allow pop-ups for this site and try again.';

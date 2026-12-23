@@ -11,6 +11,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   query,
@@ -236,7 +237,8 @@ export function ArticleRating({ slug, title }: ArticleRatingProps) {
     setSaving(true);
     try {
       const ref = doc(db, 'articleRatings', ratingId);
-      if (hasRemoteDoc) {
+      const shouldUpdate = hasRemoteDoc || (await getDoc(ref)).exists();
+      if (shouldUpdate) {
         await updateDoc(ref, {
           rating: value,
           updatedAt: serverTimestamp(),
@@ -249,8 +251,8 @@ export function ArticleRating({ slug, title }: ArticleRatingProps) {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-        setHasRemoteDoc(true);
       }
+      setHasRemoteDoc(true);
       pushNotice('success', `Rated "${title}" as ${RATING_TIERS[value - 1].label}.`);
       await loadRatings();
     } catch (err) {
