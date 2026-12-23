@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Clock, Search } from 'lucide-react';
 import { PostCard } from '../components/PostCard';
 import { ShareBar } from '../components/ShareBar';
+import { ArticleRating } from '../components/ArticleRating';
 import {
   getReadingTime,
   UNCLASSROOM_POSTS,
@@ -257,13 +258,16 @@ function ArticleReader({
         </div>
       )}
 
-      <div className="mt-12 pt-8 border-t-2 border-[#141414]/15 text-center">
-        <ShareBar
-          title={post.title}
-          author={post.author}
-          slug={post.slug}
-          label="Enjoyed this piece? Share it"
-        />
+      <div className="mt-12 space-y-8 text-center">
+        <ArticleRating slug={post.slug} title={post.title} />
+        <div className="pt-2">
+          <ShareBar
+            title={post.title}
+            author={post.author}
+            slug={post.slug}
+            label="Enjoyed this piece? Share it"
+          />
+        </div>
       </div>
     </article>
   );

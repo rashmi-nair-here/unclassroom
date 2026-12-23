@@ -220,6 +220,17 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidArticleRating(data) {
+      return data.keys().hasAll(['slug', 'userId', 'rating', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'userId', 'rating', 'createdAt', 'updatedAt'])
+        && isValidId(data.slug)
+        && data.slug.size() <= 60
+        && isValidId(data.userId)
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Questions Collection ---
     match /questions/{questionId} {
       allow get: if isValidId(questionId) && (
@@ -587,6 +598,31 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // --- Article Ratings Collection (zero PII; 1 rating per user per article) ---
+    match /articleRatings/{ratingId} {
+      allow get: if isValidId(ratingId);
+      allow list: if request.query.limit != null && request.query.limit <= 200;
+      allow create: if isVerified()
+        && isValidId(ratingId)
+        && isValidArticleRating(incoming())
+        && incoming().userId == request.auth.uid
+        && ratingId == incoming().slug + '_' + request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(ratingId)
+        && isValidArticleRating(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'updatedAt']);
+      allow delete: if isVerified()
+        && isValidId(ratingId)
+        && (existing().userId == request.auth.uid || isAdmin());
     }
   }
 }

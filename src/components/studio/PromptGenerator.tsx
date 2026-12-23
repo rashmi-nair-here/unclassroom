@@ -189,7 +189,7 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
             >
               {/* Front */}
               <div className="absolute inset-0 backface-hidden bg-[#FFF0B8] border-2 border-[#00165f] rounded-[20px] p-8 lg:p-12 flex flex-col justify-between shadow-sm">
-                <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#00165f]">
+                <div className="flex items-center justify-between text-xs font-sans font-semibold text-[#00165f]">
                   <span>
                     {PROMPT_MOODS[activePrompt.mood].label} · Card{' '}
                     <span className="tabular-nums">
@@ -213,7 +213,7 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
 
               {/* Back */}
               <div className="absolute inset-0 backface-hidden rotate-y-180 bg-[#00165f] text-[#fffff0] border-2 border-[#141414] rounded-[20px] p-8 lg:p-12 flex flex-col justify-between shadow-sm">
-                <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#ffcc33]">
+                <div className="flex items-center justify-between text-xs font-sans font-semibold text-[#ffcc33]">
                   <span>Follow-up note</span>
                   <span className="inline-flex items-center gap-1">
                     <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -320,7 +320,7 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
                   : 'bg-[#1414141d] border-transparent hover:border-[#00165f]/40'
               }`}
             >
-              <p className="text-xs font-mono font-semibold text-[#00165f] mb-1.5">
+              <p className="text-xs font-sans font-semibold text-[#00165f] mb-1.5">
                 {PROMPT_MOODS[item.mood].label}
                 {favorites.includes(item.id) && ' · Saved'}
               </p>

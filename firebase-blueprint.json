@@ -450,6 +450,39 @@
         }
       },
       "required": ["type", "target", "visitorKey", "day", "createdAt"]
+    },
+    "ArticleRating": {
+      "title": "ArticleRating",
+      "description": "A reader's 1-5 rating for an article (zero PII; one document per user per article).",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rating": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "userId", "rating", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -508,6 +541,10 @@
     "/analyticsEvents/{eventId}": {
       "schema": { "$ref": "#/entities/AnalyticsEvent" },
       "description": "Anonymous visit and magazine engagement events for staff Audience & Reach metrics."
+    },
+    "/articleRatings/{ratingId}": {
+      "schema": { "$ref": "#/entities/ArticleRating" },
+      "description": "Public zero-PII 1-5 article ratings keyed by {slug}_{uid}."
     }
   }
 }

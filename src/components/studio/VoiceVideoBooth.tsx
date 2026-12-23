@@ -605,7 +605,7 @@ export function VoiceVideoBooth() {
             </div>
 
             {mode === 'video' && (
-              <span className="text-xs font-mono text-[#172444]">
+              <span className="text-xs font-sans text-[#172444]">
                 {VIDEO_PRESETS[videoQuality].label} · max 25 MB
               </span>
             )}
@@ -695,7 +695,7 @@ export function VoiceVideoBooth() {
                         }`}
                       />
                       {recording && (
-                        <div className="absolute top-3 left-3 inline-flex items-center gap-2 bg-[#141414]/80 text-[#fffff0] px-3 py-1 rounded-full text-xs font-mono tabular-nums">
+                        <div className="absolute top-3 left-3 inline-flex items-center gap-2 bg-[#141414]/80 text-[#fffff0] px-3 py-1 rounded-full text-xs font-sans tabular-nums">
                           <span className="w-2.5 h-2.5 rounded-full bg-[#cf302b] animate-pulse" />
                           <span>REC · {formatClock(elapsedSec)}</span>
                         </div>
@@ -784,7 +784,7 @@ export function VoiceVideoBooth() {
 
           {/* Timer & Progress */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-mono tabular-nums text-[#172444]">
+            <div className="flex items-center justify-between text-xs font-sans tabular-nums text-[#172444]">
               <span>
                 {recording
                   ? `Recording · ${formatClock(elapsedSec)}`
@@ -892,7 +892,7 @@ export function VoiceVideoBooth() {
           <label className="block">
             <span className="flex items-center justify-between text-xs font-semibold text-[#00165f] mb-1.5">
               <span>Short caption</span>
-              <span className="font-mono tabular-nums">
+              <span className="font-sans tabular-nums">
                 {caption.length}/{FIELD_LIMITS.mediaCaption.max}
               </span>
             </span>
@@ -973,7 +973,7 @@ export function VoiceVideoBooth() {
 
           {uploading && (
             <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-mono text-[#00165f] tabular-nums">
+              <div className="flex justify-between text-xs font-sans text-[#00165f] tabular-nums">
                 <span>Uploading securely...</span>
                 <span>{uploadPct}%</span>
               </div>
@@ -1054,7 +1054,7 @@ export function VoiceVideoBooth() {
               const flagged = Boolean(userFlags[voteKey]);
               return (
                 <article key={item.id} className="uc-card p-6 flex flex-col gap-4">
-                  <div className="text-xs font-mono text-[#00165f] font-semibold">
+                  <div className="text-xs font-sans text-[#00165f] font-semibold">
                     <span>{item.mediaType === 'video' ? 'Video' : 'Audio'}</span>
                     <span aria-hidden="true" className="mx-1.5">
                       ·
@@ -1097,7 +1097,7 @@ export function VoiceVideoBooth() {
                         type="button"
                         disabled={item.status !== 'approved'}
                         onClick={() => void toggleUpvote('mediaResponses', item.id)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border font-mono tabular-nums cursor-pointer disabled:opacity-40 ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border font-sans tabular-nums cursor-pointer disabled:opacity-40 ${
                           voted
                             ? 'bg-[#00165f] text-[#ffcc33] border-[#00165f]'
                             : 'bg-[#fffff0] text-[#141414] border-[#141414]/20'

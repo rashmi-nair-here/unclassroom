@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Flag,
   Shuffle,
@@ -6,10 +6,19 @@ import {
   Send,
   AlertCircle,
   CheckCircle2,
+  Volume2,
+  VolumeX,
+  X,
 } from 'lucide-react';
 import { MasonJarSvg } from '../MasonJarSvg';
 import { FlagDialog } from '../FlagDialog';
 import { useStudio } from '../../context/StudioContext';
+import {
+  getJarSoundEnabled,
+  playJarPopSound,
+  playPaperCrumpleSound,
+  setJarSoundEnabled,
+} from '../../lib/jarAudio';
 import {
   checkContentSafety,
   formatCooldown,
@@ -45,6 +54,10 @@ export function QuestionJar() {
 
   const [themeFilter, setThemeFilter] = useState<'all' | QuestionTheme>('all');
   const [drawnNote, setDrawnNote] = useState<QuestionItem | null>(null);
+  const [noteUnfoldKey, setNoteUnfoldKey] = useState(0);
+  const [isCollapsing, setIsCollapsing] = useState(false);
+  const [lidPopping, setLidPopping] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => getJarSoundEnabled());
   const [droppingTheme, setDroppingTheme] = useState<QuestionTheme | null>(null);
 
   const [text, setText] = useState('');
@@ -55,6 +68,9 @@ export function QuestionJar() {
   const [formError, setFormError] = useState('');
   const [cooldownSec, setCooldownSec] = useState(0);
   const [flagTarget, setFlagTarget] = useState<QuestionItem | null>(null);
+
+  const lidTimerRef = useRef<number | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
 
   // Apply cross-tool handoff from Prompt Bank
   useEffect(() => {
@@ -80,6 +96,40 @@ export function QuestionJar() {
     return () => window.clearInterval(timer);
   }, [settings.cooldownSeconds]);
 
+  useEffect(() => {
+    return () => {
+      if (lidTimerRef.current) window.clearTimeout(lidTimerRef.current);
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  const collapseNote = useCallback(() => {
+    if (!drawnNote || isCollapsing) return;
+    playPaperCrumpleSound();
+    setIsCollapsing(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      setDrawnNote(null);
+      setIsCollapsing(false);
+    }, 330);
+  }, [drawnNote, isCollapsing]);
+
+  // Lock body scroll and support Escape key while full-screen note is open
+  useEffect(() => {
+    if (!drawnNote) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') collapseNote();
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [drawnNote, collapseNote]);
+
   const pendingMineCount = useMemo(
     () => myQuestions.filter((q) => q.status === 'pending').length,
     [myQuestions]
@@ -97,16 +147,47 @@ export function QuestionJar() {
     [text, settings.bannedWords]
   );
 
+  const activeDrawnNote = useMemo(() => {
+    if (!drawnNote) return null;
+    return approvedQuestions.find((q) => q.id === drawnNote.id) ?? drawnNote;
+  }, [approvedQuestions, drawnNote]);
+
+  const openNoteWithPop = useCallback((note: QuestionItem) => {
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setIsCollapsing(false);
+
+    // Trigger mason jar lid pop animation & audio
+    playJarPopSound();
+    setLidPopping(false);
+    window.requestAnimationFrame(() => {
+      setLidPopping(true);
+      if (lidTimerRef.current) window.clearTimeout(lidTimerRef.current);
+      lidTimerRef.current = window.setTimeout(() => setLidPopping(false), 620);
+    });
+
+    setNoteUnfoldKey((k) => k + 1);
+    setDrawnNote(note);
+  }, []);
+
   const handleDrawRandom = () => {
     const pool = filteredQuestions.length > 0 ? filteredQuestions : allDisplayQuestions;
     if (pool.length === 0) return;
     if (pool.length === 1) {
-      setDrawnNote(pool[0]);
+      openNoteWithPop(pool[0]);
       return;
     }
     const candidates = drawnNote ? pool.filter((q) => q.id !== drawnNote.id) : pool;
     const pick = candidates[Math.floor(Math.random() * candidates.length)];
-    setDrawnNote(pick);
+    openNoteWithPop(pick);
+  };
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setJarSoundEnabled(next);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -149,6 +230,7 @@ export function QuestionJar() {
       if (ok) {
         markCooldown('question');
         setCooldownSec(settings.cooldownSeconds);
+        playPaperCrumpleSound();
         setDroppingTheme(theme);
         window.setTimeout(() => setDroppingTheme(null), 900);
         setText('');
@@ -164,56 +246,45 @@ export function QuestionJar() {
     <div className="space-y-14">
       {/* Top interactive jar + submission split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left: SVG Mason Jar & Drawn Note */}
+        {/* Left: SVG Mason Jar with Crumpled Paper Balls */}
         <div className="lg:col-span-5 uc-card p-7 flex flex-col items-center">
           <MasonJarSvg
             questions={filteredQuestions}
             droppingTheme={droppingTheme}
-            onSelectNote={(q) => setDrawnNote(q)}
+            lidPopping={lidPopping}
+            onSelectNote={openNoteWithPop}
           />
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={handleDrawRandom}
-              className="uc-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm cursor-pointer"
+              disabled={allDisplayQuestions.length === 0}
+              className="uc-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm cursor-pointer disabled:opacity-45"
             >
               <Shuffle className="w-4 h-4" aria-hidden="true" />
-              Draw a random note
+              Pop open a note
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              aria-label={soundEnabled ? 'Mute jar pop sound' : 'Enable jar pop sound'}
+              aria-pressed={!soundEnabled}
+              title={soundEnabled ? 'Sound on' : 'Sound muted'}
+              className="inline-flex items-center justify-center w-10 h-10 rounded-[10px] border-2 border-[#00165f]/25 bg-[#fffff0] text-[#00165f] hover:border-[#00165f] transition-colors cursor-pointer"
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <VolumeX className="w-4 h-4 text-[#cf302b]" aria-hidden="true" />
+              )}
             </button>
           </div>
 
           <p className="mt-3 text-xs text-[#172444] text-center">
-            Click any sticky note inside the jar to read it closely.
+            Click any crumpled note ball inside the jar to pop it open and uncrumple it.
           </p>
-
-          {drawnNote && (
-            <div
-              style={{
-                backgroundColor: QUESTION_THEMES[drawnNote.theme].noteBg,
-                borderColor: QUESTION_THEMES[drawnNote.theme].noteBorder,
-                color: QUESTION_THEMES[drawnNote.theme].ink,
-              }}
-              className="mt-6 w-full rounded-[14px] border-2 p-5 shadow-sm transition-all"
-            >
-              <div className="text-xs font-mono opacity-85 mb-2 flex items-center justify-between gap-2">
-                <span>{QUESTION_THEMES[drawnNote.theme].label}</span>
-                <span>{drawnNote.destination}</span>
-              </div>
-              <p className="font-sans font-bold text-lg leading-snug text-[#141414]">
-                “{drawnNote.text}”
-              </p>
-              <div className="mt-3 text-xs opacity-85">
-                <span>{drawnNote.authorName}</span>
-                {drawnNote.isStarter && (
-                  <>
-                    <span aria-hidden="true" className="mx-1.5">·</span>
-                    <span>Editorial starter</span>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Right: Drop a Question Form */}
@@ -233,7 +304,7 @@ export function QuestionJar() {
           <label className="block">
             <span className="flex items-center justify-between text-xs font-semibold text-[#00165f] mb-2">
               <span>Your question</span>
-              <span className="font-mono tabular-nums">
+              <span className="font-sans tabular-nums">
                 {text.length}/{FIELD_LIMITS.questionText.max}
               </span>
             </span>
@@ -333,12 +404,14 @@ export function QuestionJar() {
             </div>
           )}
 
-          {safetyPreview && safetyPreview.allowed && text.trim().length >= FIELD_LIMITS.questionText.min && (
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#1E5631]">
-              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Ready to drop inside the jar.</span>
-            </div>
-          )}
+          {safetyPreview &&
+            safetyPreview.allowed &&
+            text.trim().length >= FIELD_LIMITS.questionText.min && (
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#1E5631]">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Ready to crumple &amp; drop inside the jar.</span>
+              </div>
+            )}
 
           {pendingMineCount > 0 && (
             <div className="flex items-center gap-2 text-xs font-medium text-[#00165f] bg-[#fffff0] border border-[#00165f]/25 rounded-[10px] px-3.5 py-2.5">
@@ -446,18 +519,24 @@ export function QuestionJar() {
                       className="text-xs font-semibold opacity-90 mb-3"
                     >
                       <span>{palette.label}</span>
-                      <span aria-hidden="true" className="mx-1.5">·</span>
+                      <span aria-hidden="true" className="mx-1.5">
+                        ·
+                      </span>
                       <span>{q.destination}</span>
                       {q.status === 'pending' && (
                         <>
-                          <span aria-hidden="true" className="mx-1.5">·</span>
-                          <span className="font-mono">Awaiting review</span>
+                          <span aria-hidden="true" className="mx-1.5">
+                            ·
+                          </span>
+                          <span className="font-sans">Awaiting review</span>
                         </>
                       )}
                       {q.status === 'rejected' && (
                         <>
-                          <span aria-hidden="true" className="mx-1.5">·</span>
-                          <span className="font-mono text-[#cf302b]">Not published</span>
+                          <span aria-hidden="true" className="mx-1.5">
+                            ·
+                          </span>
+                          <span className="font-sans text-[#cf302b]">Not published</span>
                         </>
                       )}
                     </div>
@@ -469,7 +548,9 @@ export function QuestionJar() {
                   <div className="pt-3 border-t border-[#141414]/15 flex items-center justify-between gap-3 text-xs text-[#141414]/80">
                     <div className="truncate">
                       <span className="font-semibold">{q.authorName}</span>
-                      <span aria-hidden="true" className="mx-1.5">·</span>
+                      <span aria-hidden="true" className="mx-1.5">
+                        ·
+                      </span>
                       <span>
                         {q.isStarter
                           ? 'Starter'
@@ -483,7 +564,7 @@ export function QuestionJar() {
                         disabled={q.status !== 'approved'}
                         onClick={() => void toggleUpvote('questions', q.id, q.isStarter)}
                         aria-label={`Upvote question from ${q.authorName}`}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border text-xs font-mono tabular-nums transition-colors cursor-pointer disabled:opacity-40 ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border text-xs font-sans tabular-nums transition-colors cursor-pointer disabled:opacity-40 ${
                           voted
                             ? 'bg-[#00165f] text-[#ffcc33] border-[#00165f]'
                             : 'bg-[#fffff0]/80 text-[#141414] border-[#141414]/20 hover:bg-[#fffff0]'
@@ -512,6 +593,127 @@ export function QuestionJar() {
           </div>
         )}
       </section>
+
+      {/* Full-Screen Uncrumpled Note Overlay */}
+      {activeDrawnNote && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Opened question note"
+          onClick={collapseNote}
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 bg-[#141414]/70 backdrop-blur-[3px] ${
+            isCollapsing ? 'animate-overlay-out' : 'animate-overlay-in'
+          }`}
+        >
+          <div
+            key={`${activeDrawnNote.id}-${noteUnfoldKey}`}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: QUESTION_THEMES[activeDrawnNote.theme].noteBg,
+              borderColor: QUESTION_THEMES[activeDrawnNote.theme].noteBorder,
+              color: QUESTION_THEMES[activeDrawnNote.theme].ink,
+            }}
+            className={`relative w-[94vw] max-w-3xl min-h-[58vh] sm:min-h-[62vh] max-h-[86vh] overflow-y-auto border-4 shadow-[0_28px_70px_rgba(0,0,0,0.42)] p-7 sm:p-12 flex flex-col justify-between gap-8 ${
+              isCollapsing ? 'animate-paper-crumple-out' : 'animate-paper-uncrumple'
+            }`}
+          >
+            {/* Subtle fading crumple crease overlay */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 w-full h-full animate-crease-fade"
+            >
+              <path
+                d="M 0 18 L 36 42 L 72 20 L 100 34 M 36 42 L 24 78 L 62 66 L 100 84 M 72 20 L 62 66 L 54 100 M 0 64 L 24 78 L 12 100"
+                fill="none"
+                stroke="#141414"
+                strokeOpacity="0.28"
+                strokeWidth="0.45"
+              />
+              <polygon points="0,18 36,42 24,78 0,64" fill="#FFFFFF" fillOpacity="0.22" />
+              <polygon points="72,20 100,34 100,84 62,66" fill="#141414" fillOpacity="0.08" />
+            </svg>
+
+            {/* Little Cross (X) button to collapse note back into the jar */}
+            <button
+              type="button"
+              onClick={collapseNote}
+              aria-label="Collapse note"
+              title="Close note"
+              className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-[#141414]/10 hover:bg-[#cf302b] text-[#141414] hover:text-[#fffff0] border border-[#141414]/25 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+
+            <div className="relative z-10 pr-12">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm font-sans font-semibold opacity-85">
+                <span>{QUESTION_THEMES[activeDrawnNote.theme].label}</span>
+                <span aria-hidden="true">·</span>
+                <span>{activeDrawnNote.destination}</span>
+              </div>
+            </div>
+
+            <div className="relative z-10 my-auto py-4">
+              <p className="font-sans font-bold text-2xl sm:text-4xl lg:text-[2.6rem] leading-tight text-[#141414] m-0">
+                “{activeDrawnNote.text}”
+              </p>
+            </div>
+
+            <div className="relative z-10 pt-5 border-t-2 border-[#141414]/15 flex flex-wrap items-center justify-between gap-4">
+              <div className="text-sm text-[#141414]/85">
+                <span className="font-bold">{activeDrawnNote.authorName}</span>
+                <span aria-hidden="true" className="mx-2">
+                  ·
+                </span>
+                <span>
+                  {activeDrawnNote.isStarter
+                    ? 'Editorial starter'
+                    : formatRelativeTime(activeDrawnNote.createdAt?.toDate())}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {activeDrawnNote.status === 'approved' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void toggleUpvote(
+                        'questions',
+                        activeDrawnNote.id,
+                        activeDrawnNote.isStarter
+                      )
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] border-2 text-xs font-sans font-semibold tabular-nums transition-colors cursor-pointer ${
+                      userUpvotes[`questions:${activeDrawnNote.id}`]
+                        ? 'bg-[#00165f] text-[#ffcc33] border-[#00165f]'
+                        : 'bg-[#fffff0]/85 text-[#141414] border-[#141414]/25 hover:bg-[#fffff0]'
+                    }`}
+                  >
+                    <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
+                    {activeDrawnNote.upvotesCount +
+                      (activeDrawnNote.isStarter &&
+                      userUpvotes[`questions:${activeDrawnNote.id}`]
+                        ? 1
+                        : 0)}
+                  </button>
+                )}
+
+                {allDisplayQuestions.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleDrawRandom}
+                    className="uc-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
+                  >
+                    <Shuffle className="w-3.5 h-3.5" aria-hidden="true" />
+                    Pop another
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <FlagDialog
         open={Boolean(flagTarget)}

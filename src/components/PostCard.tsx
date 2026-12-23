@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Clock } from 'lucide-react';
+import { getRatingTier, getSavedArticleRating, TierIcon } from './ArticleRating';
 import { getReadingTime, type UnclassroomPost } from '../data/unclassroomContent';
 
 interface PostCardProps {
@@ -11,6 +12,7 @@ interface PostCardProps {
 export function PostCard({ post, onOpen, compact = false }: PostCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const readingTime = getReadingTime(post);
+  const savedTier = getRatingTier(getSavedArticleRating(post.slug));
 
   return (
     <article className="uc-card p-[24px] flex flex-col justify-between">
@@ -68,6 +70,22 @@ export function PostCard({ post, onOpen, compact = false }: PostCardProps) {
           <p className="text-sm text-[#172444] italic leading-relaxed mt-4 mb-0">
             {post.summary}
           </p>
+        )}
+
+        {!compact && savedTier && (
+          <div className="mt-3.5 flex justify-start">
+            <span
+              style={{
+                backgroundColor: savedTier.activeBg,
+                borderColor: savedTier.activeBorder,
+                color: savedTier.activeText,
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-xs font-semibold"
+            >
+              <TierIcon icon={savedTier.icon} className="w-3.5 h-3.5" />
+              <span>Your verdict: {savedTier.label}</span>
+            </span>
+          </div>
         )}
       </div>
 

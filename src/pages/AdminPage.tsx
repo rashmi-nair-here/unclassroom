@@ -446,7 +446,7 @@ export function AdminPage() {
               <Shield className="w-3.5 h-3.5" aria-hidden="true" />
               {ROLE_LABELS[userRole]}
             </span>
-            <span className="text-xs font-mono text-[#172444]">{user.email}</span>
+            <span className="text-xs font-sans text-[#172444]">{user.email}</span>
           </div>
           <h1 className="font-display text-3xl lg:text-4xl text-[#00165f]">
             {isAdmin ? 'Moderation & Admin Console' : 'Moderation Queue'}
@@ -593,7 +593,7 @@ export function AdminPage() {
                     className="uc-card p-6 border border-[#141414]/15 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
                   >
                     <div className="space-y-2.5 flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#172444]">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-sans text-[#172444]">
                         <span className="px-2 py-0.5 rounded-[6px] bg-[#00165f] text-[#fffff0] font-sans font-semibold">
                           {kind === 'questions'
                             ? `Question · ${QUESTION_THEMES[item.theme].label}`
@@ -706,7 +706,7 @@ export function AdminPage() {
                   className="uc-card p-6 border-2 border-[#cf302b]/50 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
                 >
                   <div className="space-y-2 flex-1 min-w-0">
-                    <div className="text-xs font-mono text-[#cf302b] inline-flex flex-wrap items-center gap-1.5 font-semibold">
+                    <div className="text-xs font-sans text-[#cf302b] inline-flex flex-wrap items-center gap-1.5 font-semibold">
                       <Flag className="w-3.5 h-3.5" aria-hidden="true" />
                       <span className="tabular-nums">{item.flagCount} flag(s)</span>
                       <span aria-hidden="true">·</span>
@@ -835,7 +835,7 @@ export function AdminPage() {
                   <h2 className="font-display text-lg text-[#00165f]">
                     Visits (last 7 days)
                   </h2>
-                  <span className="text-xs font-mono text-[#172444] tabular-nums">
+                  <span className="text-xs font-sans text-[#172444] tabular-nums">
                     {analytics.dailyVisits.reduce((sum, d) => sum + d.count, 0)} visits
                   </span>
                 </div>
@@ -848,7 +848,7 @@ export function AdminPage() {
                         const label = day.slice(5);
                         return (
                           <div key={day} className="flex flex-col items-center gap-1.5 h-full justify-end">
-                            <span className="text-[11px] font-mono font-semibold text-[#141414] tabular-nums">
+                            <span className="text-[11px] font-sans font-semibold text-[#141414] tabular-nums">
                               {count}
                             </span>
                             <div className="w-full max-w-[44px] flex-1 flex items-end">
@@ -860,7 +860,7 @@ export function AdminPage() {
                                 title={`${day}: ${count} visit${count === 1 ? '' : 's'}`}
                               />
                             </div>
-                            <span className="text-[11px] font-mono text-[#172444] tabular-nums">
+                            <span className="text-[11px] font-sans text-[#172444] tabular-nums">
                               {label}
                             </span>
                           </div>
@@ -900,7 +900,7 @@ export function AdminPage() {
                                   <span className="font-medium text-[#141414] truncate">
                                     {matched?.title ?? entry.slug}
                                   </span>
-                                  <span className="font-mono text-xs font-semibold text-[#00165f] tabular-nums shrink-0">
+                                  <span className="font-sans text-xs font-semibold text-[#00165f] tabular-nums shrink-0">
                                     {entry.count}
                                   </span>
                                 </div>
@@ -944,7 +944,7 @@ export function AdminPage() {
                                   <span className="font-medium text-[#141414]">
                                     {STUDIO_ENGAGE_LABELS[entry.target] ?? entry.target}
                                   </span>
-                                  <span className="font-mono text-xs font-semibold text-[#00165f] tabular-nums shrink-0">
+                                  <span className="font-sans text-xs font-semibold text-[#00165f] tabular-nums shrink-0">
                                     {entry.count}
                                   </span>
                                 </div>
@@ -1015,7 +1015,7 @@ export function AdminPage() {
                   className="uc-card p-5 sm:p-6 border border-[#141414]/15 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
                 >
                   <div className="space-y-2 flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#172444]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-sans text-[#172444]">
                       <span className="px-2 py-0.5 rounded-[6px] bg-[#00165f] text-[#fffff0] font-sans font-semibold">
                         {kind === 'questions'
                           ? `Question · ${QUESTION_THEMES[item.theme].label}`
@@ -1178,7 +1178,7 @@ export function AdminPage() {
                             {isOwnerMember ? 'Owner · Admin' : ROLE_LABELS[member.role]}
                           </span>
                         </div>
-                        <p className="text-xs font-mono text-[#172444] truncate">
+                        <p className="text-xs font-sans text-[#172444] truncate">
                           {member.email}
                         </p>
                       </div>
@@ -1312,7 +1312,7 @@ export function AdminPage() {
                   className="uc-card border border-[#141414]/15 p-5 flex items-start justify-between gap-4"
                 >
                   <div>
-                    <p className="text-xs font-mono text-[#172444] mb-1">
+                    <p className="text-xs font-sans text-[#172444] mb-1">
                       {p.category} · {PROMPT_MOODS[p.mood].label} ·{' '}
                       {p.active ? 'Active' : 'Hidden'}
                     </p>
@@ -1401,7 +1401,7 @@ export function AdminPage() {
                 max={3600}
                 value={cooldownVal}
                 onChange={(e) => setCooldownVal(Number(e.target.value))}
-                className="w-36 bg-[#fffff0] border border-[#141414]/25 rounded-[8px] px-3.5 py-2 text-sm text-[#141414] font-mono tabular-nums"
+                className="w-36 bg-[#fffff0] border border-[#141414]/25 rounded-[8px] px-3.5 py-2 text-sm text-[#141414] font-sans tabular-nums"
               />
             </label>
 
@@ -1414,7 +1414,7 @@ export function AdminPage() {
                 value={bannedText}
                 onChange={(e) => setBannedText(e.target.value)}
                 rows={7}
-                className="w-full bg-[#fffff0] border border-[#141414]/25 rounded-[8px] px-3.5 py-2.5 text-xs text-[#141414] font-mono leading-relaxed"
+                className="w-full bg-[#fffff0] border border-[#141414]/25 rounded-[8px] px-3.5 py-2.5 text-xs text-[#141414] font-sans leading-relaxed"
               />
             </label>
 
@@ -1430,7 +1430,7 @@ export function AdminPage() {
           <aside className="lg:col-span-5 uc-card border border-[#141414]/15 p-7 space-y-4">
             <h3 className="font-display text-lg text-[#00165f]">Live filter tester</h3>
             <p className="text-xs text-[#172444] leading-relaxed">
-              Test leet-speak variations (like <span className="font-mono">sp@m</span>),
+              Test leet-speak variations (like <span className="font-sans">sp@m</span>),
               phone numbers, emails, or links against the current blocklist before saving.
             </p>
             <textarea
@@ -1475,30 +1475,30 @@ export function AdminPage() {
             <ol className="list-decimal list-inside space-y-3 text-sm text-[#141414] leading-relaxed">
               <li>
                 <strong>Role Management:</strong> Every new Google account starts as{' '}
-                <span className="font-mono text-xs">contributor</span>. Open the{' '}
+                <span className="font-sans text-xs">contributor</span>. Open the{' '}
                 <strong>Team &amp; Roles</strong> tab to promote anyone to{' '}
-                <span className="font-mono text-xs">moderator</span> or{' '}
-                <span className="font-mono text-xs">admin</span>.
+                <span className="font-sans text-xs">moderator</span> or{' '}
+                <span className="font-sans text-xs">admin</span>.
               </li>
               <li>
                 <strong>Firestore Rules:</strong> Hardened rules from{' '}
-                <span className="font-mono text-xs">firestore.rules</span> enforce strict
+                <span className="font-sans text-xs">firestore.rules</span> enforce strict
                 3-tier RBAC, protect user emails from non-admins, and prevent self-role
                 escalation.
               </li>
               <li>
                 <strong>Firebase Storage Rules:</strong> Enable Firebase Storage in the
                 Firebase Console and deploy{' '}
-                <span className="font-mono text-xs">storage.rules</span> so Voice &amp; Video Booth
+                <span className="font-sans text-xs">storage.rules</span> so Voice &amp; Video Booth
                 clips (30–60s, max 25 MB) upload safely under{' '}
-                <span className="font-mono text-xs">responses/{'{uid}'}/</span>.
+                <span className="font-sans text-xs">responses/{'{uid}'}/</span>.
               </li>
               <li>
                 <strong>GitHub Pages Ready:</strong> Navigation uses hash routes (
-                <span className="font-mono text-xs">#/moderation</span>,{' '}
-                <span className="font-mono text-xs">#/question-jar</span>,{' '}
-                <span className="font-mono text-xs">#/studio/stance</span>,{' '}
-                <span className="font-mono text-xs">#/prompts</span>), ensuring clean
+                <span className="font-sans text-xs">#/moderation</span>,{' '}
+                <span className="font-sans text-xs">#/question-jar</span>,{' '}
+                <span className="font-sans text-xs">#/studio/stance</span>,{' '}
+                <span className="font-sans text-xs">#/prompts</span>), ensuring clean
                 static routing without server rewrites.
               </li>
             </ol>

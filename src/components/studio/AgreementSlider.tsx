@@ -218,7 +218,7 @@ export function AgreementSlider() {
               </span>
               <span
                 style={{ color: stanceColor(score) }}
-                className="font-mono text-2xl font-bold tabular-nums"
+                className="font-sans text-2xl font-bold tabular-nums"
               >
                 {score}
               </span>
@@ -248,7 +248,7 @@ export function AgreementSlider() {
           <label className="block">
             <span className="flex items-center justify-between text-xs font-semibold text-[#00165f] mb-1.5">
               <span>Explain your perspective</span>
-              <span className="font-mono tabular-nums">
+              <span className="font-sans tabular-nums">
                 {reasoning.length}/{FIELD_LIMITS.stanceReasoning.max}
               </span>
             </span>
@@ -320,7 +320,7 @@ export function AgreementSlider() {
               <div className="flex items-baseline gap-3">
                 <span
                   style={{ color: stanceColor(avgScore) }}
-                  className="font-mono text-4xl font-bold tabular-nums"
+                  className="font-sans text-4xl font-bold tabular-nums"
                 >
                   {barData.total > 0 ? avgScore : '—'}
                 </span>
@@ -346,7 +346,7 @@ export function AgreementSlider() {
                       key={bar.id}
                       className="flex-1 h-full flex flex-col items-center justify-end gap-1.5"
                     >
-                      <span className="text-[11px] font-mono font-semibold text-[#141414] tabular-nums">
+                      <span className="text-[11px] font-sans font-semibold text-[#141414] tabular-nums">
                         {bar.pct}%
                       </span>
                       <div
@@ -370,7 +370,7 @@ export function AgreementSlider() {
               <div className="grid grid-cols-5 gap-3 text-center px-1">
                 {barData.counts.map((bar) => (
                   <div key={bar.id} className="leading-tight">
-                    <p className="text-[11px] font-mono font-bold text-[#141414] tabular-nums m-0">
+                    <p className="text-[11px] font-sans font-bold text-[#141414] tabular-nums m-0">
                       {bar.label}
                     </p>
                     <p className="text-[10px] text-[#172444] mt-0.5 m-0">
@@ -446,7 +446,7 @@ export function AgreementSlider() {
                         </span>
                         <span
                           style={{ color: stanceColor(item.score) }}
-                          className="font-mono font-bold tabular-nums"
+                          className="font-sans font-bold tabular-nums"
                         >
                           {item.score}/100
                         </span>
@@ -469,7 +469,7 @@ export function AgreementSlider() {
                           type="button"
                           disabled={item.status !== 'approved'}
                           onClick={() => void toggleUpvote('stances', item.id, item.isStarter)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border font-mono tabular-nums cursor-pointer disabled:opacity-40 ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border font-sans tabular-nums cursor-pointer disabled:opacity-40 ${
                             voted
                               ? 'bg-[#00165f] text-[#ffcc33] border-[#00165f]'
                               : 'bg-[#fffff0] text-[#141414] border-[#141414]/20'
