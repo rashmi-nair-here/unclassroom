@@ -51,6 +51,10 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    function isWithinOneDay(createdAt) {
+      return createdAt is timestamp && request.time < createdAt + duration.value(24, 'h');
+    }
+
     // --- Entity Validation Blueprints (no resource/diff calls inside!) ---
     function isValidQuestion(data) {
       return data.keys().hasAll([
@@ -266,6 +270,12 @@ service cloud.firestore {
             && (incoming().flagCount == existing().flagCount || incoming().flagCount == 0)
           )
           || (
+            existing().authorId == request.auth.uid
+            && isWithinOneDay(existing().createdAt)
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'theme', 'destination', 'authorName', 'status', 'updatedAt'])
+          )
+          || (
             existing().status == 'approved'
             && incoming().status == 'approved'
             && (
@@ -291,7 +301,7 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isValidId(questionId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid && existing().status == 'pending'));
+      allow delete: if isValidId(questionId) && (isAdmin() || (isVerified() && existing().authorId == request.auth.uid));
 
       match /upvotes/{uid} {
         allow get: if isValidId(questionId) && isValidId(uid) && isSignedIn() && (uid == request.auth.uid || isStaff());
@@ -360,6 +370,12 @@ service cloud.firestore {
             && (incoming().flagCount == existing().flagCount || incoming().flagCount == 0)
           )
           || (
+            existing().authorId == request.auth.uid
+            && isWithinOneDay(existing().createdAt)
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'authorName', 'status', 'updatedAt'])
+          )
+          || (
             existing().status == 'approved'
             && incoming().status == 'approved'
             && (
@@ -385,7 +401,7 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isValidId(responseId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid && existing().status == 'pending'));
+      allow delete: if isValidId(responseId) && (isAdmin() || (isVerified() && existing().authorId == request.auth.uid));
 
       match /upvotes/{uid} {
         allow get: if isValidId(responseId) && isValidId(uid) && isSignedIn() && (uid == request.auth.uid || isStaff());
@@ -473,6 +489,12 @@ service cloud.firestore {
             && (incoming().flagCount == existing().flagCount || incoming().flagCount == 0)
           )
           || (
+            existing().authorId == request.auth.uid
+            && isWithinOneDay(existing().createdAt)
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['score', 'reasoning', 'authorName', 'status', 'updatedAt'])
+          )
+          || (
             existing().status == 'approved'
             && incoming().status == 'approved'
             && (
@@ -498,7 +520,7 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isValidId(stanceId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid && existing().status == 'pending'));
+      allow delete: if isValidId(stanceId) && (isAdmin() || (isVerified() && existing().authorId == request.auth.uid));
 
       match /upvotes/{uid} {
         allow get: if isValidId(stanceId) && isValidId(uid) && isSignedIn() && (uid == request.auth.uid || isStaff());

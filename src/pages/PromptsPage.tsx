@@ -26,8 +26,8 @@ export function PromptsPage({ onNavigate, onOpenJar }: PromptsPageProps) {
         <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl text-[#cf302b] leading-tight max-w-3xl mx-auto">
           Small cards for starting a sharper note.
         </h1>
-        <p className="text-base text-[#172444] mt-3 max-w-2xl mx-auto leading-relaxed">
-          Filter by mood, flip any card for a follow-up question, bookmark favorites locally in your browser, or pass a prompt straight into the Question Jar, Voice &amp; Video Booth, or Agreement Slider.
+        <p className="text-sm sm:text-base text-[#172444] mt-3 mb-0 max-w-xl mx-auto">
+          Flip cards by mood for inspiration, save favorites, or send a prompt into another studio tool.
         </p>
       </div>
 

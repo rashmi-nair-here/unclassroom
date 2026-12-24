@@ -9,12 +9,9 @@ interface MagazinesPageProps {
 export function MagazinesPage({ onNavigate }: MagazinesPageProps) {
   return (
     <main className="w-full pt-[24px] pb-10">
-      <h1 className="font-display text-[2rem] sm:text-[2.25rem] text-[#cf302b] text-center mt-2">
+      <h1 className="font-display text-[2rem] sm:text-[2.25rem] text-[#cf302b] text-center mt-2 mb-8">
         Magazines
       </h1>
-      <p className="text-center text-base text-[#141414] mt-3 mb-[40px]">
-        Explore our collection of published magazines below.
-      </p>
 
       <h2 className="font-sans font-bold text-[1.5rem] text-[#00165f] text-center mb-4">
         Issue 1: &ldquo;Things I Can&apos;t Google&rdquo;
@@ -34,18 +31,18 @@ export function MagazinesPage({ onNavigate }: MagazinesPageProps) {
         <p className="text-sm text-[#172444] mb-4">
           Want to help shape Issue 2? Share a question, voice note, or creative work with us.
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
+        <div className="max-w-xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             type="button"
             onClick={() => onNavigate('submit')}
-            className="uc-btn px-6 py-3 text-sm cursor-pointer"
+            className="uc-btn w-full px-6 py-3 text-sm cursor-pointer"
           >
             Read Submission Guidelines
           </button>
           <button
             type="button"
             onClick={() => onNavigate('studio', 'stance')}
-            className="uc-btn-red px-6 py-3 text-sm cursor-pointer"
+            className="uc-btn-red w-full px-6 py-3 text-sm cursor-pointer"
           >
             Visit Interactive Studio
           </button>

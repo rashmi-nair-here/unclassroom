@@ -80,7 +80,9 @@ export function PostCard({ post, onOpen, compact = false }: PostCardProps) {
                 borderColor: savedTier.activeBorder,
                 color: savedTier.activeText,
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-xs font-semibold"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-xs font-semibold ${
+                savedTier.value !== 5 ? 'uc-fixed-light' : ''
+              }`}
             >
               <TierIcon icon={savedTier.icon} className="w-3.5 h-3.5" />
               <span>Your verdict: {savedTier.label}</span>

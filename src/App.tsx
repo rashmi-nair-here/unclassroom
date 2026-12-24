@@ -11,7 +11,9 @@ import { SubmitPage } from './pages/SubmitPage';
 import { AboutPage } from './pages/AboutPage';
 import { StudioPage } from './pages/StudioPage';
 import { PromptsPage } from './pages/PromptsPage';
+import { MySubmissionsPage } from './pages/MySubmissionsPage';
 import { AdminPage } from './pages/AdminPage';
+import { SignedOutPage } from './pages/SignedOutPage';
 import { UNCLASSROOM_POSTS } from './data/unclassroomContent';
 import { trackEvent } from './lib/analytics';
 import type { AppRoute, StudioToolId } from './types/studio';
@@ -36,6 +38,9 @@ function parseHash(): ParsedRoute & { scrollToJar?: boolean } {
   if (segment === 'submit') return { route: 'submit', tool: 'stance', postSlug: null };
   if (segment === 'about') return { route: 'about', tool: 'stance', postSlug: null };
   if (segment === 'prompts') return { route: 'prompts', tool: 'prompts', postSlug: null };
+  if (segment === 'my-submissions') {
+    return { route: 'my-submissions', tool: 'stance', postSlug: null };
+  }
   if (segment === 'admin' || segment === 'moderation') {
     return { route: 'admin', tool: 'stance', postSlug: null };
   }
@@ -51,11 +56,18 @@ function parseHash(): ParsedRoute & { scrollToJar?: boolean } {
 }
 
 function AppShell() {
-  const { isStaff } = useStudio();
+  const { isStaff, hasSubmissions, signIn, user } = useStudio();
   const initial = parseHash();
   const [route, setRoute] = useState<AppRoute>(initial.route);
   const [tool, setTool] = useState<StudioToolId>(initial.tool);
   const [postSlug, setPostSlug] = useState<string | null>(initial.postSlug);
+  const [signedOut, setSignedOut] = useState(false);
+
+  useEffect(() => {
+    if (user && signedOut) {
+      setSignedOut(false);
+    }
+  }, [user, signedOut]);
 
   const scrollToJarSection = useCallback(() => {
     window.setTimeout(() => {
@@ -73,6 +85,7 @@ function AppShell() {
   useEffect(() => {
     const onHashChange = () => {
       const next = parseHash();
+      setSignedOut(false);
       setRoute(next.route);
       setTool(next.tool);
       setPostSlug(next.postSlug);
@@ -103,10 +116,11 @@ function AppShell() {
       about: 'Unclassroom | About Us',
       studio: 'Unclassroom | Interactive Studio',
       prompts: 'Unclassroom | Prompt Bank',
+      'my-submissions': hasSubmissions ? 'Unclassroom | My Submissions' : 'Unclassroom | Home',
       admin: isStaff ? 'Unclassroom | Moderation' : 'Unclassroom | Home',
     };
-    document.title = titles[route];
-  }, [route, isStaff]);
+    document.title = signedOut ? 'Unclassroom | Signed Out' : titles[route];
+  }, [route, isStaff, hasSubmissions, signedOut]);
 
   const goToHomeJar = useCallback(() => {
     setRoute('home');
@@ -117,6 +131,7 @@ function AppShell() {
 
   const navigate = useCallback(
     (nextRoute: AppRoute, nextTool?: StudioToolId) => {
+      setSignedOut(false);
       if (nextRoute === 'studio' && nextTool === 'jar') {
         goToHomeJar();
         return;
@@ -137,6 +152,8 @@ function AppShell() {
         window.location.hash = '#/about';
       } else if (nextRoute === 'prompts') {
         window.location.hash = '#/prompts';
+      } else if (nextRoute === 'my-submissions') {
+        window.location.hash = '#/my-submissions';
       } else if (nextRoute === 'admin') {
         window.location.hash = '#/moderation';
       } else {
@@ -173,33 +190,68 @@ function AppShell() {
   return (
     <div className="min-h-screen flex flex-col bg-[#fffff0] text-[#141414]">
       <Header
-        route={route === 'admin' && !isStaff ? 'home' : route}
+        route={
+          signedOut ||
+          (route === 'admin' && !isStaff) ||
+          (route === 'my-submissions' && !hasSubmissions)
+            ? 'home'
+            : route
+        }
         onNavigate={navigate}
-        calloutText={calloutText}
+        onSignedOut={() => {
+          setSignedOut(true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        calloutText={signedOut ? undefined : calloutText}
       />
       <div className="flex-1">
         <ErrorBoundary>
-          {route === 'home' && <HomePage onNavigate={navigate} onOpenPost={openPost} />}
-          {route === 'read' && <ReadPage activeSlug={postSlug} onSelectPost={openPost} />}
-          {route === 'magazines' && <MagazinesPage onNavigate={navigate} />}
-          {route === 'submit' && <SubmitPage onNavigate={navigate} />}
-          {route === 'about' && <AboutPage />}
-          {route === 'studio' && (
-            <StudioPage
-              activeTool={tool}
-              onSelectTool={handleSelectTool}
-              onOpenJar={goToHomeJar}
+          {signedOut ? (
+            <SignedOutPage
+              onSignIn={async () => {
+                const ok = await signIn();
+                if (ok) {
+                  setSignedOut(false);
+                  navigate('home');
+                }
+                return ok;
+              }}
+              onGoHome={() => {
+                setSignedOut(false);
+                navigate('home');
+              }}
             />
+          ) : (
+            <>
+              {route === 'home' && <HomePage onNavigate={navigate} onOpenPost={openPost} />}
+              {route === 'read' && <ReadPage activeSlug={postSlug} onSelectPost={openPost} />}
+              {route === 'magazines' && <MagazinesPage onNavigate={navigate} />}
+              {route === 'submit' && <SubmitPage onNavigate={navigate} />}
+              {route === 'about' && <AboutPage />}
+              {route === 'studio' && (
+                <StudioPage
+                  activeTool={tool}
+                  onSelectTool={handleSelectTool}
+                  onOpenJar={goToHomeJar}
+                />
+              )}
+              {route === 'prompts' && (
+                <PromptsPage onNavigate={navigate} onOpenJar={goToHomeJar} />
+              )}
+              {route === 'my-submissions' &&
+                (hasSubmissions ? (
+                  <MySubmissionsPage />
+                ) : (
+                  <HomePage onNavigate={navigate} onOpenPost={openPost} />
+                ))}
+              {route === 'admin' &&
+                (isStaff ? (
+                  <AdminPage />
+                ) : (
+                  <HomePage onNavigate={navigate} onOpenPost={openPost} />
+                ))}
+            </>
           )}
-          {route === 'prompts' && (
-            <PromptsPage onNavigate={navigate} onOpenJar={goToHomeJar} />
-          )}
-          {route === 'admin' &&
-            (isStaff ? (
-              <AdminPage />
-            ) : (
-              <HomePage onNavigate={navigate} onOpenPost={openPost} />
-            ))}
         </ErrorBoundary>
       </div>
       <Footer onNavigate={navigate} onOpenJar={goToHomeJar} />

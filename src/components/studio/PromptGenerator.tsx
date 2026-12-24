@@ -98,18 +98,18 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
   return (
     <div className="space-y-12">
       {/* Controls Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col items-center gap-3">
         <div
           role="tablist"
           aria-label="Filter prompts by mood"
-          className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#1414141d] rounded-[12px]"
+          className="w-full flex flex-wrap items-center justify-center gap-1.5 p-1.5 bg-[#1414141d] rounded-[12px]"
         >
           <button
             type="button"
             role="tab"
             aria-selected={moodFilter === 'all'}
             onClick={() => setMoodFilter('all')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] cursor-pointer transition-colors ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] cursor-pointer transition-colors ease-in-out ${
               moodFilter === 'all'
                 ? 'bg-[#00165f] text-[#ffcc33] shadow-sm'
                 : 'text-[#141414] hover:bg-[#fffff0]/70'
@@ -117,46 +117,60 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
           >
             Any Mood
           </button>
-          {(Object.keys(PROMPT_MOODS) as PromptMood[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={moodFilter === m}
-              onClick={() => setMoodFilter(m)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] cursor-pointer transition-colors ${
-                moodFilter === m
-                  ? 'bg-[#00165f] text-[#ffcc33] shadow-sm'
-                  : 'text-[#141414] hover:bg-[#fffff0]/70'
-              }`}
-            >
-              {PROMPT_MOODS[m].label}
-            </button>
-          ))}
+          {(Object.keys(PROMPT_MOODS) as PromptMood[]).map((m) => {
+            const palette = PROMPT_MOODS[m];
+            const isSelected = moodFilter === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setMoodFilter(m)}
+                style={
+                  isSelected
+                    ? {
+                        backgroundColor: palette.cardBg,
+                        borderColor: palette.cardBorder,
+                        color: palette.ink,
+                      }
+                    : undefined
+                }
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[8px] border cursor-pointer transition-colors ease-in-out ${
+                  isSelected
+                    ? 'shadow-sm uc-fixed-light'
+                    : 'border-transparent text-[#141414] hover:bg-[#fffff0]/70'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15"
+                  style={{ backgroundColor: palette.dot }}
+                />
+                {palette.label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setShowFavoritesOnly((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[8px] border transition-colors ease-in-out cursor-pointer whitespace-nowrap shrink-0 ${
+              showFavoritesOnly
+                ? 'bg-[#cf302b] text-[#ffcc33] border-[#cf302b]'
+                : 'bg-[#fffff0] text-[#00165f] border-[#00165f] hover:bg-[#00165f] hover:text-[#ffcc33]'
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+            Saved ({favorites.length})
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setShowFavoritesOnly((v) => !v)}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-[10px] border-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-            showFavoritesOnly
-              ? 'bg-[#cf302b] text-[#ffcc33] border-[#cf302b]'
-              : 'bg-[#fffff0] text-[#00165f] border-[#00165f] hover:bg-[#00165f] hover:text-[#ffcc33]'
-          }`}
-        >
-          <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
-          Saved ({favorites.length})
-        </button>
       </div>
 
       {/* Tactile 3D Flip Card */}
       {!activePrompt ? (
         <div className="uc-card p-14 text-center">
-          <p className="font-display text-xl text-[#cf302b] mb-2">
+          <p className="font-display text-xl text-[#cf302b] mb-3">
             No saved prompts in this mood yet
-          </p>
-          <p className="text-sm text-[#172444] mb-5">
-            Bookmark any card to keep it handy inside your browser.
           </p>
           <button
             type="button"
@@ -164,81 +178,113 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
               setMoodFilter('all');
               setShowFavoritesOnly(false);
             }}
-            className="uc-btn px-5 py-2.5 text-sm cursor-pointer"
+            className="uc-btn w-full max-w-xs mx-auto px-5 py-2.5 text-sm cursor-pointer"
           >
             Show all prompts
           </button>
         </div>
       ) : (
         <div className="max-w-3xl mx-auto">
-          <div className="perspective-1000">
-            <div
-              onClick={() => setFlipped((v) => !v)}
-              role="button"
-              tabIndex={0}
-              aria-label="Flip prompt card to reveal follow-up question"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setFlipped((v) => !v);
-                }
-              }}
-              className={`relative min-h-[290px] w-full cursor-pointer transition-transform duration-500 transform-style-3d ${
-                flipped ? 'rotate-y-180' : ''
-              }`}
-            >
-              {/* Front */}
-              <div className="absolute inset-0 backface-hidden bg-[#FFF0B8] border-2 border-[#00165f] rounded-[20px] p-8 lg:p-12 flex flex-col justify-between shadow-sm">
-                <div className="flex items-center justify-between text-xs font-sans font-semibold text-[#00165f]">
-                  <span>
-                    {PROMPT_MOODS[activePrompt.mood].label} · Card{' '}
-                    <span className="tabular-nums">
-                      {(currentIndex % pool.length) + 1}/{pool.length}
-                    </span>
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
-                    Tap to flip
-                  </span>
-                </div>
+          {(() => {
+            const activeMood = PROMPT_MOODS[activePrompt.mood];
+            return (
+              <div className="perspective-1000">
+                <div
+                  onClick={() => setFlipped((v) => !v)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Flip prompt card to reveal follow-up question"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setFlipped((v) => !v);
+                    }
+                  }}
+                  className={`relative min-h-[290px] w-full cursor-pointer transition-transform duration-500 transform-style-3d ${
+                    flipped ? 'rotate-y-180' : ''
+                  }`}
+                >
+                  {/* Front */}
+                  <div
+                    style={{
+                      backgroundColor: activeMood.cardBg,
+                      borderColor: activeMood.cardBorder,
+                      color: activeMood.ink,
+                    }}
+                    className="uc-fixed-light absolute inset-0 backface-hidden border-2 rounded-[20px] p-8 lg:p-12 flex flex-col justify-between shadow-sm"
+                  >
+                    <div
+                      style={{ color: activeMood.ink }}
+                      className="flex items-center justify-between text-xs font-sans font-semibold"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="w-2.5 h-2.5 rounded-full border border-black/15"
+                          style={{ backgroundColor: activeMood.dot }}
+                        />
+                        {activeMood.label} · Card{' '}
+                        <span className="tabular-nums">
+                          {(currentIndex % pool.length) + 1}/{pool.length}
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        Tap to flip
+                      </span>
+                    </div>
 
-                <p className="font-sans font-bold text-2xl lg:text-3xl leading-snug text-[#141414] my-6">
-                  {activePrompt.text}
-                </p>
+                    <p
+                      style={{ color: '#141414' }}
+                      className="font-sans font-bold text-2xl lg:text-3xl leading-snug my-auto py-4"
+                    >
+                      {activePrompt.text}
+                    </p>
 
-                <div className="text-xs font-medium text-[#172444]">
-                  {PROMPT_MOODS[activePrompt.mood].description}
+                    <div className="h-2" aria-hidden="true" />
+                  </div>
+
+                  {/* Back */}
+                  <div
+                    style={{
+                      backgroundColor: activeMood.backBg,
+                      borderColor: activeMood.backBorder,
+                      color: activeMood.backText,
+                    }}
+                    className="uc-dark-card absolute inset-0 backface-hidden rotate-y-180 border-2 rounded-[20px] p-8 lg:p-12 flex flex-col justify-between shadow-sm"
+                  >
+                    <div
+                      style={{ color: activeMood.backAccent }}
+                      className="flex items-center justify-between text-xs font-sans font-semibold"
+                    >
+                      <span>Follow-up note</span>
+                      <span className="inline-flex items-center gap-1">
+                        <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        Front side
+                      </span>
+                    </div>
+
+                    <p
+                      style={{ color: activeMood.backText }}
+                      className="font-sans italic font-semibold text-2xl lg:text-3xl leading-snug my-auto py-4"
+                    >
+                      “{activePrompt.followUp || 'Stay with the first concrete image that comes to mind before reaching for an explanation.'}”
+                    </p>
+
+                    <div className="h-2" aria-hidden="true" />
+                  </div>
                 </div>
               </div>
-
-              {/* Back */}
-              <div className="absolute inset-0 backface-hidden rotate-y-180 bg-[#00165f] text-[#fffff0] border-2 border-[#141414] rounded-[20px] p-8 lg:p-12 flex flex-col justify-between shadow-sm">
-                <div className="flex items-center justify-between text-xs font-sans font-semibold text-[#ffcc33]">
-                  <span>Follow-up note</span>
-                  <span className="inline-flex items-center gap-1">
-                    <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
-                    Front side
-                  </span>
-                </div>
-
-                <p className="font-sans italic font-semibold text-2xl lg:text-3xl leading-snug text-[#fffff0] my-6">
-                  “{activePrompt.followUp || 'Stay with the first concrete image that comes to mind before reaching for an explanation.'}”
-                </p>
-
-                <div className="text-xs text-[#fffff0]/80">
-                  Take three quiet minutes — or bring this directly into the Voice &amp; Video Booth.
-                </div>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Card Action Bar */}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="mt-6 flex flex-col items-center gap-4 w-full">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full">
               <button
                 type="button"
                 onClick={handleDrawNext}
-                className="uc-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm cursor-pointer"
+                className="uc-btn w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" aria-hidden="true" />
                 Next prompt
@@ -247,7 +293,7 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
               <button
                 type="button"
                 onClick={() => void handleCopy(activePrompt)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#141414] bg-[#1414141d] rounded-[10px] hover:bg-[#ffcc33] hover:text-[#141414] cursor-pointer transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#141414] bg-[#1414141d] rounded-[10px] hover:bg-[#ffcc33] hover:text-[#141414] cursor-pointer transition-colors ease-in-out"
               >
                 {copiedId === activePrompt.id ? (
                   <Check className="w-4 h-4 text-[#1E5631]" aria-hidden="true" />
@@ -260,7 +306,7 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
               <button
                 type="button"
                 onClick={() => toggleFavorite(activePrompt.id)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#141414] bg-[#1414141d] rounded-[10px] hover:bg-[#ffcc33] hover:text-[#141414] cursor-pointer transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#141414] bg-[#1414141d] rounded-[10px] hover:bg-[#ffcc33] hover:text-[#141414] cursor-pointer transition-colors ease-in-out"
               >
                 {favorites.includes(activePrompt.id) ? (
                   <BookmarkCheck className="w-4 h-4 text-[#cf302b]" aria-hidden="true" />
@@ -271,7 +317,7 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-xs font-bold">
+            <div className="w-full flex flex-wrap items-center justify-center gap-5 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => onSendToTool('jar', activePrompt.text)}
@@ -303,30 +349,52 @@ export function PromptGenerator({ onSendToTool }: PromptGeneratorProps) {
 
       {/* Index of Prompts */}
       <section className="pt-8 border-t-2 border-[#141414]/15">
-        <h3 className="font-display text-2xl text-[#cf302b] mb-5">Index of prompts</h3>
+        <h3 className="font-display text-2xl text-[#cf302b] mb-5 text-center sm:text-left">
+          Index of prompts
+        </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {pool.map((item, idx) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setCurrentIndex(idx);
-                setFlipped(false);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className={`text-left p-5 rounded-[16px] border-2 transition-colors cursor-pointer ${
-                activePrompt?.id === item.id
-                  ? 'bg-[#FFF0B8] border-[#00165f]'
-                  : 'bg-[#1414141d] border-transparent hover:border-[#00165f]/40'
-              }`}
-            >
-              <p className="text-xs font-sans font-semibold text-[#00165f] mb-1.5">
-                {PROMPT_MOODS[item.mood].label}
-                {favorites.includes(item.id) && ' · Saved'}
-              </p>
-              <p className="text-sm font-medium text-[#141414] leading-relaxed">{item.text}</p>
-            </button>
-          ))}
+          {pool.map((item, idx) => {
+            const palette = PROMPT_MOODS[item.mood];
+            const isActive = activePrompt?.id === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setCurrentIndex(idx);
+                  setFlipped(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                style={{
+                  backgroundColor: palette.cardBg,
+                  borderColor: isActive ? palette.cardBorder : 'transparent',
+                  color: palette.ink,
+                }}
+                className={`uc-fixed-light text-left p-5 rounded-[16px] border-2 transition-all ease-in-out cursor-pointer hover:-translate-y-0.5 ${
+                  isActive ? 'shadow-md' : 'opacity-90 hover:opacity-100'
+                }`}
+              >
+                <p
+                  style={{ color: palette.ink }}
+                  className="inline-flex items-center gap-1.5 text-xs font-sans font-semibold mb-1.5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="w-2.5 h-2.5 rounded-full border border-black/15"
+                    style={{ backgroundColor: palette.dot }}
+                  />
+                  {palette.label}
+                  {favorites.includes(item.id) && ' · Saved'}
+                </p>
+                <p
+                  style={{ color: '#141414' }}
+                  className="text-sm font-medium leading-relaxed"
+                >
+                  {item.text}
+                </p>
+              </button>
+            );
+          })}
         </div>
       </section>
     </div>

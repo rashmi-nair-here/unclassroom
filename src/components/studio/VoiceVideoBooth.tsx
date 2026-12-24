@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   FlipHorizontal2,
   Camera,
+  Trash2,
 } from 'lucide-react';
 import { FlagDialog } from '../FlagDialog';
 import { useStudio } from '../../context/StudioContext';
@@ -92,11 +93,15 @@ export function VoiceVideoBooth() {
     signIn,
     settings,
     approvedMedia,
+    myMedia,
     userUpvotes,
     userFlags,
     handoff,
     setHandoff,
+    storageError,
+    clearStorageError,
     submitMediaResponse,
+    deleteCommunityItem,
     toggleUpvote,
     flagItem,
   } = useStudio();
@@ -106,6 +111,7 @@ export function VoiceVideoBooth() {
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [mirrorPreview, setMirrorPreview] = useState(true);
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
+  const [hasRearCamera, setHasRearCamera] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [previewActive, setPreviewActive] = useState(false);
 
@@ -207,19 +213,54 @@ export function VoiceVideoBooth() {
     }
   }, [previewActive, recording, mode]);
 
-  const refreshVideoDevices = useCallback(async () => {
-    if (!navigator.mediaDevices?.enumerateDevices) return;
+  const refreshVideoDevices = useCallback(async (activeStream?: MediaStream | null) => {
+    if (!navigator.mediaDevices?.enumerateDevices) {
+      setHasRearCamera(false);
+      return;
+    }
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
       const cameras = devices.filter((d) => d.kind === 'videoinput');
       setVideoDevices(cameras);
-      if (cameras.length > 0 && !selectedDeviceId) {
-        setSelectedDeviceId(cameras[0].deviceId);
+
+      const labeledRear = cameras.some((d) =>
+        /\b(back|rear|environment|world)\b/i.test(d.label)
+      );
+      const trackSettingsRear =
+        (activeStream ?? streamRef.current)?.getVideoTracks()[0]?.getSettings?.().facingMode ===
+        'environment';
+      const rearAvailable = cameras.length > 1 || labeledRear || trackSettingsRear;
+      setHasRearCamera(rearAvailable);
+
+      if (!rearAvailable) {
+        setFacingMode('user');
+      }
+
+      if (cameras.length > 0) {
+        setSelectedDeviceId((prev) =>
+          prev && cameras.some((c) => c.deviceId === prev) ? prev : cameras[0].deviceId
+        );
+      } else {
+        setSelectedDeviceId('');
       }
     } catch {
-      // Ignore device enumeration errors
+      setHasRearCamera(false);
     }
-  }, [selectedDeviceId]);
+  }, []);
+
+  useEffect(() => {
+    if (mode !== 'video') return;
+    void refreshVideoDevices();
+    const mediaDevices = navigator.mediaDevices;
+    if (!mediaDevices?.addEventListener) return;
+    const handleDeviceChange = () => {
+      void refreshVideoDevices();
+    };
+    mediaDevices.addEventListener('devicechange', handleDeviceChange);
+    return () => {
+      mediaDevices.removeEventListener('devicechange', handleDeviceChange);
+    };
+  }, [mode, refreshVideoDevices]);
 
   const attachAudioVisualizer = (stream: MediaStream) => {
     try {
@@ -318,9 +359,19 @@ export function VoiceVideoBooth() {
     try {
       const stream = await requestStream('video', overrideDeviceId, overrideFacing);
       streamRef.current = stream;
+      if (overrideFacing) {
+        const actualFacing = stream.getVideoTracks()[0]?.getSettings?.().facingMode;
+        if (actualFacing === 'environment') {
+          setFacingMode('environment');
+          setMirrorPreview(false);
+        } else {
+          setFacingMode('user');
+          setMirrorPreview(true);
+        }
+      }
       setPreviewActive(true);
       attachAudioVisualizer(stream);
-      await refreshVideoDevices();
+      await refreshVideoDevices(stream);
     } catch (err) {
       stopTracks();
       const msg =
@@ -373,7 +424,7 @@ export function VoiceVideoBooth() {
         streamRef.current = stream;
         if (mode === 'video') {
           setPreviewActive(true);
-          void refreshVideoDevices();
+          void refreshVideoDevices(stream);
         }
         attachAudioVisualizer(stream);
       }
@@ -456,6 +507,7 @@ export function VoiceVideoBooth() {
   };
 
   const handleFlipCamera = () => {
+    if (!hasRearCamera) return;
     const nextFacing = facingMode === 'user' ? 'environment' : 'user';
     setFacingMode(nextFacing);
     setSelectedDeviceId('');
@@ -508,6 +560,7 @@ export function VoiceVideoBooth() {
 
     setUploading(true);
     setUploadPct(0);
+    clearStorageError();
     try {
       const ok = await submitMediaResponse({
         blob: recordedBlob,
@@ -530,6 +583,11 @@ export function VoiceVideoBooth() {
       setUploading(false);
     }
   };
+
+  const myPendingMedia = useMemo(
+    () => myMedia.filter((m) => m.status !== 'approved'),
+    [myMedia]
+  );
 
   const gallery = useMemo(() => {
     if (galleryFilter === 'all') return approvedMedia;
@@ -568,18 +626,18 @@ export function VoiceVideoBooth() {
           </div>
 
           {/* Mode Switcher: Audio vs Video + Audio */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-2.5">
             <div
               role="group"
               aria-label="Recording mode"
-              className="inline-flex rounded-[10px] border-2 border-[#00165f]/25 bg-[#fffff0] p-1 gap-1"
+              className="w-full grid grid-cols-2 rounded-[10px] border-2 border-[#00165f]/25 bg-[#fffff0] p-1 gap-1"
             >
               <button
                 type="button"
                 disabled={recording}
                 onClick={() => handleModeSwitch('audio')}
                 aria-pressed={mode === 'audio'}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 ${
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 ${
                   mode === 'audio'
                     ? 'bg-[#00165f] text-[#ffcc33]'
                     : 'text-[#141414] hover:bg-[#1414141d]'
@@ -593,7 +651,7 @@ export function VoiceVideoBooth() {
                 disabled={recording}
                 onClick={() => handleModeSwitch('video')}
                 aria-pressed={mode === 'video'}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 ${
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 ${
                   mode === 'video'
                     ? 'bg-[#00165f] text-[#ffcc33]'
                     : 'text-[#141414] hover:bg-[#1414141d]'
@@ -603,17 +661,11 @@ export function VoiceVideoBooth() {
                 Video + Audio
               </button>
             </div>
-
-            {mode === 'video' && (
-              <span className="text-xs font-sans text-[#172444]">
-                {VIDEO_PRESETS[videoQuality].label} · max 25 MB
-              </span>
-            )}
           </div>
 
           {/* Video Options Bar */}
           {mode === 'video' && (
-            <div className="flex flex-wrap items-center gap-2.5 bg-[#fffff0] border border-[#00165f]/20 rounded-[12px] p-3">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 bg-[#fffff0] border border-[#00165f]/20 rounded-[12px] p-3">
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#00165f]">
                 <span>Quality</span>
                 <select
@@ -643,7 +695,7 @@ export function VoiceVideoBooth() {
                     ))}
                   </select>
                 </label>
-              ) : (
+              ) : hasRearCamera ? (
                 <button
                   type="button"
                   disabled={recording}
@@ -653,7 +705,7 @@ export function VoiceVideoBooth() {
                   <Camera className="w-3.5 h-3.5" aria-hidden="true" />
                   {facingMode === 'user' ? 'Front camera' : 'Rear camera'}
                 </button>
-              )}
+              ) : null}
 
               <button
                 type="button"
@@ -702,18 +754,15 @@ export function VoiceVideoBooth() {
                       )}
                     </>
                   ) : (
-                    <div className="px-6 py-10 text-center space-y-3">
+                    <div className="px-6 py-10 text-center space-y-4">
                       <VideoOff
                         className="w-10 h-10 text-[#fffff0]/40 mx-auto"
                         aria-hidden="true"
                       />
-                      <p className="text-xs text-[#fffff0]/75 max-w-xs mx-auto">
-                        Preview your framing first, or tap Start recording to open your camera and mic together.
-                      </p>
                       <button
                         type="button"
                         onClick={() => void startCameraPreview()}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#ffcc33] text-[#141414] text-xs font-semibold hover:bg-[#fffff0] transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-[8px] bg-[#ffcc33] text-[#141414] text-xs font-semibold hover:bg-[#cf302b] hover:text-[#fffff0] transition-colors cursor-pointer"
                       >
                         <Video className="w-3.5 h-3.5" aria-hidden="true" />
                         Preview camera
@@ -773,10 +822,10 @@ export function VoiceVideoBooth() {
                 )}
                 <p className="text-xs text-[#fffff0]/80 text-center">
                   {recording
-                    ? 'Listening — speak naturally and close around one minute.'
+                    ? 'Recording...'
                     : recordedUrl && recordedMode === 'audio'
-                      ? `Playback ready${recordedBlob ? ` (${formatFileSize(recordedBlob.size)})` : ''} — listen back before sending.`
-                      : 'Aim for 30 to 60 seconds in a quiet room.'}
+                      ? `Playback ready${recordedBlob ? ` · ${formatFileSize(recordedBlob.size)}` : ''}`
+                      : '30–60 sec'}
                 </p>
               </div>
             )}
@@ -813,12 +862,12 @@ export function VoiceVideoBooth() {
           </div>
 
           {/* Recording Controls */}
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="w-full flex flex-wrap items-center justify-center gap-3">
             {!recording ? (
               <button
                 type="button"
                 onClick={() => void startRecording()}
-                className="uc-btn-red inline-flex items-center gap-2 px-5 py-2.5 text-sm cursor-pointer"
+                className="uc-btn-red flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm cursor-pointer"
               >
                 {mode === 'video' ? (
                   <Video className="w-4 h-4" aria-hidden="true" />
@@ -835,7 +884,7 @@ export function VoiceVideoBooth() {
               <button
                 type="button"
                 onClick={stopRecording}
-                className="uc-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm cursor-pointer"
+                className="uc-btn flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm cursor-pointer"
               >
                 <Square className="w-4 h-4" aria-hidden="true" />
                 Stop recording
@@ -846,7 +895,7 @@ export function VoiceVideoBooth() {
               <button
                 type="button"
                 onClick={stopTracks}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#141414] border-2 border-[#141414]/25 bg-[#fffff0] rounded-[10px] hover:border-[#00165f] cursor-pointer"
+                className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#141414] border-2 border-[#141414]/25 bg-[#fffff0] rounded-[10px] hover:border-[#00165f] cursor-pointer"
               >
                 <VideoOff className="w-4 h-4" aria-hidden="true" />
                 Stop preview
@@ -857,7 +906,7 @@ export function VoiceVideoBooth() {
               <button
                 type="button"
                 onClick={resetRecording}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#141414] border-2 border-[#141414]/25 bg-[#fffff0] rounded-[10px] hover:border-[#00165f] cursor-pointer"
+                className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#141414] border-2 border-[#141414]/25 bg-[#fffff0] rounded-[10px] hover:border-[#00165f] cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />
                 Discard
@@ -971,6 +1020,18 @@ export function VoiceVideoBooth() {
             </div>
           )}
 
+          {storageError && (
+            <div className="text-xs text-[#6B1714] bg-[#FADBD8] border border-[#cf302b] rounded-[10px] px-3.5 py-3 space-y-2">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="font-semibold">{storageError}</span>
+              </div>
+              <p className="text-[11px] leading-relaxed m-0">
+                Quick check in Firebase Console: enable <strong>Storage</strong> (Build → Storage → Get Started), then publish the rules from <code>storage.rules</code> in the Storage Rules tab.
+              </p>
+            </div>
+          )}
+
           {uploading && (
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs font-sans text-[#00165f] tabular-nums">
@@ -1004,18 +1065,75 @@ export function VoiceVideoBooth() {
         </form>
       </div>
 
+      {/* Current User's Saved Pending / Rejected Submissions (private to owner) */}
+      {user && myPendingMedia.length > 0 && (
+        <section className="pt-8 border-t-2 border-[#141414]/15 space-y-5">
+          <h3 className="font-display text-2xl text-[#00165f] text-center m-0">
+            Your submitted recordings
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {myPendingMedia.map((item) => (
+              <article
+                key={item.id}
+                className="uc-card p-6 border-2 border-[#00165f]/20 flex flex-col gap-4"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+                  <span className="text-[#00165f]">
+                    {item.mediaType === 'video' ? 'Video' : 'Audio'} ·{' '}
+                    <span className="tabular-nums">{formatClock(item.durationSec)}</span>
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-[6px] ${
+                      item.status === 'rejected'
+                        ? 'bg-[#FADBD8] text-[#6B1714]'
+                        : 'bg-[#FFF0B8] text-[#3D2E00]'
+                    }`}
+                  >
+                    {item.status === 'rejected' ? 'Not published' : 'Awaiting review'}
+                  </span>
+                </div>
+                <p className="font-sans font-bold text-lg text-[#141414] leading-snug m-0">
+                  {item.caption}
+                </p>
+                {item.mediaType === 'video' ? (
+                  <video
+                    src={item.downloadUrl}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="w-full aspect-video rounded-[12px] bg-black"
+                  />
+                ) : (
+                  <audio src={item.downloadUrl} controls preload="metadata" className="w-full" />
+                )}
+                <div className="pt-3 border-t border-[#141414]/15 flex items-center justify-between gap-3 text-xs text-[#172444]">
+                  <span>{formatRelativeTime(item.createdAt?.toDate())}</span>
+                  {item.status === 'pending' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void deleteCommunityItem('mediaResponses', item.id, item.storagePath)
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#cf302b]/40 text-[#cf302b] hover:bg-[#cf302b] hover:text-[#fffff0] transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Published Booth Archive */}
       <section className="pt-8 border-t-2 border-[#141414]/15">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-          <div>
-            <h3 className="font-display text-2xl text-[#cf302b] mb-2">Reader dispatches</h3>
-            <p className="text-xs text-[#172444]">
-              Approved audio and video recordings play below. Submissions remain private until cleared by a moderator.
-            </p>
-          </div>
+        <div className="flex flex-col items-center gap-4 mb-6 text-center">
+          <h3 className="font-display text-2xl text-[#cf302b] m-0">Reader dispatches</h3>
 
           {approvedMedia.length > 0 && (
-            <div className="inline-flex items-center gap-1.5">
+            <div className="w-full flex flex-wrap items-center justify-center gap-2 p-1.5 bg-[#1414141d] rounded-[12px]">
               {(
                 [
                   ['all', `All (${approvedMedia.length})`],
@@ -1027,10 +1145,10 @@ export function VoiceVideoBooth() {
                   key={filterId}
                   type="button"
                   onClick={() => setGalleryFilter(filterId)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] border transition-colors cursor-pointer ${
+                  className={`px-4 py-2 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer ${
                     galleryFilter === filterId
-                      ? 'bg-[#00165f] text-[#ffcc33] border-[#00165f]'
-                      : 'bg-[#fffff0] text-[#172444] border-[#141414]/20 hover:bg-[#1414141d]'
+                      ? 'bg-[#00165f] text-[#ffcc33] shadow-sm'
+                      : 'text-[#141414] hover:bg-[#fffff0]/70'
                   }`}
                 >
                   {label}
@@ -1043,7 +1161,7 @@ export function VoiceVideoBooth() {
         {gallery.length === 0 ? (
           <div className="uc-card p-10 text-center text-sm text-[#172444]">
             {approvedMedia.length === 0
-              ? 'No dispatches have been published yet. Record the first 30 to 60 second audio or video response above.'
+              ? 'No published dispatches yet.'
               : `No approved ${galleryFilter} dispatches yet.`}
           </div>
         ) : (

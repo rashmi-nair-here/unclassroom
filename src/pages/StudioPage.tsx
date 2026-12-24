@@ -11,21 +11,21 @@ interface StudioPageProps {
   onOpenJar: () => void;
 }
 
-const TOOL_TABS: { id: Exclude<StudioToolId, 'jar'>; label: string; blurb: string }[] = [
+const TOOL_TABS: { id: Exclude<StudioToolId, 'jar'>; label: string; note: string }[] = [
   {
     id: 'stance',
     label: '01. Agreement Slider',
-    blurb: 'Move past binary polls with a 0–100 stance slider and reasoned reader essays.',
+    note: 'Place your stance from 0 to 100 and share why to unlock how the community leans.',
   },
   {
     id: 'booth',
     label: '02. Voice & Video Booth',
-    blurb: 'Record a 30 to 60 second audio or video response directly from your browser.',
+    note: "Record a quick 30 to 60 second audio or video response to this month's prompt.",
   },
   {
     id: 'prompts',
     label: '03. Prompt Bank',
-    blurb: 'Flip textured cards tuned by mood, save favorites, and carry ideas into any room.',
+    note: 'Flip cards by mood for inspiration, save favorites, or send a prompt into another studio tool.',
   },
 ];
 
@@ -53,8 +53,8 @@ export function StudioPage({ activeTool, onSelectTool, onOpenJar }: StudioPagePr
         <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl text-[#cf302b] leading-tight">
           {currentTab.label.replace(/^\d+\.\s*/, '')}
         </h1>
-        <p className="text-base text-[#172444] mt-3 max-w-2xl mx-auto">
-          {currentTab.blurb}
+        <p className="text-sm sm:text-base text-[#172444] mt-2.5 mb-0 max-w-xl mx-auto">
+          {currentTab.note}
         </p>
       </div>
 
@@ -62,7 +62,7 @@ export function StudioPage({ activeTool, onSelectTool, onOpenJar }: StudioPagePr
       <div
         role="tablist"
         aria-label="Interactive studio tools"
-        className="flex flex-wrap items-center justify-center gap-2.5 mb-12"
+        className="w-full grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-12"
       >
         {TOOL_TABS.map((tab) => {
           const active = resolvedTool === tab.id;
@@ -73,7 +73,7 @@ export function StudioPage({ activeTool, onSelectTool, onOpenJar }: StudioPagePr
               role="tab"
               aria-selected={active}
               onClick={() => onSelectTool(tab.id)}
-              className={`px-4 py-2.5 text-sm font-semibold rounded-[10px] transition-colors cursor-pointer whitespace-nowrap ${
+              className={`w-full px-4 py-3 text-sm font-semibold rounded-[10px] transition-colors ease-in-out cursor-pointer whitespace-nowrap text-center ${
                 active
                   ? 'bg-[#cf302b] text-[#ffcc33] shadow-sm'
                   : 'bg-[#00165f] text-[#fffff0] hover:bg-[#cf302b] hover:text-[#ffcc33]'

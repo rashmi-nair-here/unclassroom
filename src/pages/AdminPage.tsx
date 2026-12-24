@@ -451,11 +451,6 @@ export function AdminPage() {
           <h1 className="font-display text-3xl lg:text-4xl text-[#00165f]">
             {isAdmin ? 'Moderation & Admin Console' : 'Moderation Queue'}
           </h1>
-          <p className="text-sm text-[#172444] max-w-2xl">
-            {isAdmin
-              ? 'Review pending submissions, handle flagged posts, promote contributors to moderators or admins, and manage studio prompts.'
-              : 'Accept or reject pending reader submissions and clear or unpublish flagged items.'}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -508,7 +503,7 @@ export function AdminPage() {
       <div
         role="tablist"
         aria-label="Moderation sections"
-        className="flex flex-wrap items-center gap-2 border-b border-[#141414]/15 pb-3"
+        className="w-full flex flex-wrap items-center justify-center gap-2 border-b border-[#141414]/15 pb-3"
       >
         {tabs.map((t) => {
           const isActive = activeTab === t.id;
@@ -542,7 +537,7 @@ export function AdminPage() {
       {activeTab === 'pending' && (
         <section className="space-y-5">
           {/* Quick filter bar for convenience */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full flex flex-wrap items-center justify-center gap-2">
             {(
               [
                 ['all', `All (${pendingItems.length})`],
@@ -1306,21 +1301,39 @@ export function AdminPage() {
                 No custom prompts stored in Firestore yet. Add one on the left or load starter data.
               </div>
             ) : (
-              adminPrompts.map((p) => (
-                <article
-                  key={p.id}
-                  className="uc-card border border-[#141414]/15 p-5 flex items-start justify-between gap-4"
-                >
-                  <div>
-                    <p className="text-xs font-sans text-[#172444] mb-1">
-                      {p.category} · {PROMPT_MOODS[p.mood].label} ·{' '}
-                      {p.active ? 'Active' : 'Hidden'}
-                    </p>
-                    <p className="text-sm text-[#141414] leading-relaxed">{p.text}</p>
-                    {p.followUp && (
-                      <p className="text-xs text-[#172444] italic mt-1">↳ {p.followUp}</p>
-                    )}
-                  </div>
+              adminPrompts.map((p) => {
+                const palette = PROMPT_MOODS[p.mood];
+                return (
+                  <article
+                    key={p.id}
+                    className="uc-card border border-[#141414]/15 p-5 flex items-start justify-between gap-4"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                        <span
+                          style={{
+                            backgroundColor: palette.cardBg,
+                            borderColor: palette.cardBorder,
+                            color: palette.ink,
+                          }}
+                          className="uc-fixed-light inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] border text-[11px] font-semibold"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="w-2 h-2 rounded-full border border-black/15"
+                            style={{ backgroundColor: palette.dot }}
+                          />
+                          {palette.label}
+                        </span>
+                        <span className="text-xs font-sans text-[#172444]">
+                          {p.category} · {p.active ? 'Active' : 'Hidden'}
+                        </span>
+                      </div>
+                      <p className="text-sm text-[#141414] leading-relaxed">{p.text}</p>
+                      {p.followUp && (
+                        <p className="text-xs text-[#172444] italic mt-1">↳ {p.followUp}</p>
+                      )}
+                    </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
@@ -1348,7 +1361,8 @@ export function AdminPage() {
                     </button>
                   </div>
                 </article>
-              ))
+                );
+              })
             )}
           </div>
         </section>
@@ -1421,7 +1435,7 @@ export function AdminPage() {
             <button
               type="submit"
               disabled={savingSettings}
-              className="uc-btn px-5 py-2.5 text-sm disabled:opacity-50 cursor-pointer"
+              className="uc-btn w-full inline-flex items-center justify-center px-5 py-2.5 text-sm disabled:opacity-50 cursor-pointer"
             >
               {savingSettings ? 'Saving...' : 'Save settings'}
             </button>

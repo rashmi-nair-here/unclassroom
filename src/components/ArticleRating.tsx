@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bookmark,
   Eye,
@@ -147,15 +148,69 @@ interface ArticleRatingProps {
   title: string;
 }
 
+const PAGE_SPARKLES = [
+  { top: '8%', left: '12%', size: 26, delay: '0ms', color: '#ffcc33' },
+  { top: '14%', left: '34%', size: 20, delay: '120ms', color: '#cf302b' },
+  { top: '10%', left: '58%', size: 30, delay: '60ms', color: '#ffcc33' },
+  { top: '16%', left: '82%', size: 24, delay: '190ms', color: '#00165f' },
+  { top: '26%', left: '22%', size: 22, delay: '240ms', color: '#ffcc33' },
+  { top: '28%', left: '47%', size: 28, delay: '90ms', color: '#ff6b63' },
+  { top: '24%', left: '72%', size: 20, delay: '310ms', color: '#ffcc33' },
+  { top: '34%', left: '91%', size: 26, delay: '150ms', color: '#cf302b' },
+  { top: '42%', left: '6%', size: 24, delay: '210ms', color: '#8fb0ff' },
+  { top: '46%', left: '28%', size: 30, delay: '40ms', color: '#ffcc33' },
+  { top: '44%', left: '64%', size: 22, delay: '270ms', color: '#cf302b' },
+  { top: '50%', left: '86%', size: 28, delay: '110ms', color: '#ffcc33' },
+  { top: '58%', left: '15%', size: 26, delay: '170ms', color: '#ffcc33' },
+  { top: '60%', left: '42%', size: 22, delay: '330ms', color: '#00165f' },
+  { top: '56%', left: '74%', size: 32, delay: '80ms', color: '#ffcc33' },
+  { top: '68%', left: '9%', size: 20, delay: '290ms', color: '#cf302b' },
+  { top: '72%', left: '32%', size: 26, delay: '140ms', color: '#ffcc33' },
+  { top: '74%', left: '56%', size: 24, delay: '220ms', color: '#ff6b63' },
+  { top: '70%', left: '83%', size: 28, delay: '50ms', color: '#ffcc33' },
+  { top: '84%', left: '20%', size: 22, delay: '180ms', color: '#8fb0ff' },
+  { top: '88%', left: '48%', size: 30, delay: '260ms', color: '#ffcc33' },
+  { top: '82%', left: '68%', size: 24, delay: '130ms', color: '#cf302b' },
+] as const;
+
+const MINI_HEARTS = [
+  { bottom: '18%', left: '14%', size: 26, delay: '80ms', color: '#ffcc33' },
+  { bottom: '12%', left: '28%', size: 32, delay: '180ms', color: '#fffff0' },
+  { bottom: '22%', left: '42%', size: 22, delay: '250ms', color: '#ffcc33' },
+  { bottom: '16%', left: '58%', size: 30, delay: '120ms', color: '#fffff0' },
+  { bottom: '14%', left: '72%', size: 28, delay: '220ms', color: '#ffcc33' },
+  { bottom: '20%', left: '85%', size: 24, delay: '150ms', color: '#fffff0' },
+  { bottom: '32%', left: '22%', size: 20, delay: '320ms', color: '#ffcc33' },
+  { bottom: '34%', left: '78%', size: 26, delay: '290ms', color: '#fffff0' },
+] as const;
+
 export function ArticleRating({ slug, title }: ArticleRatingProps) {
   const { user, authReady, signIn, pushNotice } = useStudio();
   const [selected, setSelected] = useState<number | null>(() => getSavedArticleRating(slug));
   const [hasRemoteDoc, setHasRemoteDoc] = useState(false);
   const [hovered, setHovered] = useState<number | null>(null);
   const [justPicked, setJustPicked] = useState<number | null>(null);
+  const [animState, setAnimState] = useState<{ tier: number; key: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [communityCount, setCommunityCount] = useState(0);
   const [communityAvg, setCommunityAvg] = useState<number | null>(null);
+  const animTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (animTimerRef.current) window.clearTimeout(animTimerRef.current);
+    };
+  }, []);
+
+  const triggerTierAnimation = (value: number) => {
+    setJustPicked(value);
+    setAnimState((prev) => ({ tier: value, key: (prev?.key ?? 0) + 1 }));
+    if (animTimerRef.current) window.clearTimeout(animTimerRef.current);
+    animTimerRef.current = window.setTimeout(() => {
+      setJustPicked(null);
+      setAnimState(null);
+    }, 1700);
+  };
 
   const loadRatings = useCallback(async () => {
     try {
@@ -225,8 +280,7 @@ export function ArticleRating({ slug, title }: ArticleRatingProps) {
 
     const prevSelected = selected;
     setSelected(value);
-    setJustPicked(value);
-    window.setTimeout(() => setJustPicked(null), 420);
+    triggerTierAnimation(value);
 
     const map = readRatingsMap();
     map[slug] = value;
@@ -301,15 +355,28 @@ export function ArticleRating({ slug, title }: ArticleRatingProps) {
     }
   };
 
+  const iconAnimClass = (tierValue: number): string => {
+    if (animState?.tier !== tierValue) return '';
+    switch (tierValue) {
+      case 1:
+        return 'animate-rating-eye';
+      case 2:
+        return 'animate-rating-bookmark';
+      case 3:
+        return 'animate-rating-smile';
+      case 4:
+        return 'animate-rating-sparkle-icon';
+      default:
+        return 'animate-rating-pop';
+    }
+  };
+
   return (
     <section
       aria-label={`Rate ${title}`}
       className="max-w-3xl mx-auto uc-card p-6 sm:p-7 border-2 border-[#00165f]/15 text-center space-y-5"
     >
       <div className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#00165f]">
-          Margin Verdict
-        </p>
         <h3 className="font-display text-xl sm:text-2xl text-[#cf302b] m-0">
           How did this piece land?
         </h3>
@@ -329,6 +396,7 @@ export function ArticleRating({ slug, title }: ArticleRatingProps) {
       >
         {RATING_TIERS.map((tier) => {
           const isSelected = selected === tier.value;
+          const isHighlighted = isSelected || (hovered !== null && tier.value === hovered);
           const isLit =
             hovered !== null
               ? tier.value <= hovered
@@ -347,7 +415,7 @@ export function ArticleRating({ slug, title }: ArticleRatingProps) {
               onFocus={() => setHovered(tier.value)}
               onBlur={() => setHovered(null)}
               style={
-                isSelected || (hovered !== null && tier.value === hovered)
+                isHighlighted
                   ? {
                       backgroundColor: tier.activeBg,
                       borderColor: tier.activeBorder,
@@ -355,9 +423,9 @@ export function ArticleRating({ slug, title }: ArticleRatingProps) {
                     }
                   : undefined
               }
-              className={`rounded-[12px] border-2 px-3 py-3.5 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
-                isBouncing ? 'animate-rating-pop' : ''
-              } ${
+              className={`rounded-[12px] border-2 px-3 py-3.5 flex flex-col items-center justify-center gap-1.5 transition-all ease-in-out cursor-pointer disabled:opacity-60 ${
+                isHighlighted && tier.value !== 5 ? 'uc-fixed-light' : ''
+              } ${isBouncing ? 'animate-rating-pop' : ''} ${
                 isSelected
                   ? 'shadow-sm -translate-y-0.5'
                   : isLit
@@ -365,7 +433,12 @@ export function ArticleRating({ slug, title }: ArticleRatingProps) {
                     : 'bg-[#fffff0] border-[#141414]/15 text-[#141414] hover:border-[#00165f]'
               }`}
             >
-              <TierIcon icon={tier.icon} className="w-5 h-5" />
+              <span
+                key={animState?.tier === tier.value ? `${tier.value}-${animState.key}` : tier.value}
+                className={`inline-flex items-center justify-center ${iconAnimClass(tier.value)}`}
+              >
+                <TierIcon icon={tier.icon} className="w-5 h-5" />
+              </span>
               <span className="text-[11px] font-semibold tabular-nums opacity-75">
                 {tier.value}/5
               </span>
@@ -377,37 +450,94 @@ export function ArticleRating({ slug, title }: ArticleRatingProps) {
         })}
       </div>
 
-      <div className="min-h-[44px] flex flex-col items-center justify-center gap-2">
-        {activeTier ? (
-          <p className="text-sm text-[#141414] leading-relaxed m-0">
-            <span className="font-bold text-[#00165f]">{activeTier.label}:</span>{' '}
-            <span className="italic">{activeTier.tagline}</span>
-          </p>
-        ) : (
-          <p className="text-xs text-[#172444] italic m-0">
-            {user
-              ? 'Choose a rating above to save your verdict.'
-              : 'Choose a rating above — you will sign in with Google to save it.'}
-          </p>
+      {(activeTier || savedTier) && (
+        <div className="min-h-[36px] flex flex-col items-center justify-center gap-2">
+          {activeTier && (
+            <p className="text-sm text-[#141414] leading-relaxed m-0">
+              <span className="font-bold text-[#00165f]">{activeTier.label}:</span>{' '}
+              <span className="italic">{activeTier.tagline}</span>
+            </p>
+          )}
+
+          {savedTier && (
+            <div className="inline-flex items-center gap-3 text-xs text-[#172444]">
+              <span className="font-semibold text-[#1E5631]">
+                Saved
+              </span>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void handleClear()}
+                className="inline-flex items-center gap-1 text-[#172444] hover:text-[#cf302b] underline underline-offset-2 cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Full-viewport Sparkle Burst for "Remembered" (4/5) */}
+      {typeof document !== 'undefined' &&
+        animState?.tier === 4 &&
+        createPortal(
+          <div
+            key={`sparkles-${animState.key}`}
+            aria-hidden="true"
+            className="fixed inset-0 z-[100] pointer-events-none overflow-hidden"
+          >
+            {PAGE_SPARKLES.map((sp, i) => (
+              <Sparkles
+                key={i}
+                style={{
+                  position: 'absolute',
+                  top: sp.top,
+                  left: sp.left,
+                  width: sp.size,
+                  height: sp.size,
+                  color: sp.color,
+                  animationDelay: sp.delay,
+                }}
+                className="animate-page-sparkle fill-current opacity-0"
+              />
+            ))}
+          </div>,
+          document.body
         )}
 
-        {savedTier && (
-          <div className="inline-flex items-center gap-3 text-xs text-[#172444]">
-            <span className="font-semibold text-[#1E5631]">
-              {hasRemoteDoc ? 'Saved to Firebase' : 'Saved locally'}
-            </span>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleClear()}
-              className="inline-flex items-center gap-1 text-[#172444] hover:text-[#cf302b] underline underline-offset-2 cursor-pointer disabled:opacity-50"
-            >
-              <RotateCcw className="w-3 h-3" aria-hidden="true" />
-              Clear
-            </button>
-          </div>
+      {/* Full-viewport Heart Fill for "Cherished" (5/5) */}
+      {typeof document !== 'undefined' &&
+        animState?.tier === 5 &&
+        createPortal(
+          <div
+            key={`heart-${animState.key}`}
+            aria-hidden="true"
+            className="fixed inset-0 z-[100] pointer-events-none overflow-hidden flex items-center justify-center"
+          >
+            <Heart
+              style={{ width: '140px', height: '140px' }}
+              className="text-[#cf302b] fill-[#cf302b] animate-heart-fill-screen opacity-0"
+            />
+            {MINI_HEARTS.map((mh, i) => (
+              <Heart
+                key={i}
+                style={{
+                  position: 'absolute',
+                  bottom: mh.bottom,
+                  left: mh.left,
+                  width: mh.size,
+                  height: mh.size,
+                  color: mh.color,
+                  fill: mh.color,
+                  animationDelay: mh.delay,
+                }}
+                className="animate-mini-heart-float opacity-0"
+              />
+            ))}
+          </div>,
+          document.body
         )}
-      </div>
     </section>
   );
 }

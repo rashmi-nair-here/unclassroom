@@ -30,7 +30,9 @@ export function NoticeStack() {
         return (
           <div
             key={notice.id}
-            className={`flex items-start gap-3 bg-[#fffff0] border-2 ${borderClass} shadow-md rounded-[12px] px-4 py-3 text-sm text-[#141414]`}
+            className={`flex items-start gap-3 bg-[#fffff0] border-2 ${borderClass} shadow-md rounded-[12px] px-4 py-3 text-sm text-[#141414] ${
+              notice.exiting ? 'animate-toast-out' : 'animate-toast-in'
+            }`}
           >
             {icon}
             <p className="flex-1 leading-snug m-0">{notice.text}</p>

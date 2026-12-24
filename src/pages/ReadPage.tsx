@@ -30,7 +30,7 @@ function ArticleReader({
       <button
         type="button"
         onClick={onBack}
-        className="uc-btn inline-flex items-center gap-2 px-4 py-2 text-sm mb-8 cursor-pointer"
+        className="uc-btn w-full inline-flex items-center justify-center gap-2 px-6 py-3 text-sm mb-8 cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" aria-hidden="true" />
         Back to All Posts
@@ -265,6 +265,8 @@ function ArticleReader({
             title={post.title}
             author={post.author}
             slug={post.slug}
+            tags={post.tags}
+            summary={post.summary}
             label="Enjoyed this piece? Share it"
           />
         </div>
@@ -311,7 +313,7 @@ export function ReadPage({ activeSlug, onSelectPost }: ReadPageProps) {
 
       <div className="w-[96%] mx-auto mb-4 relative">
         <Search
-          className="w-4 h-4 text-[#141414]/60 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+          className="w-4 h-4 text-[#172444] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
           aria-hidden="true"
         />
         <input
@@ -349,7 +351,7 @@ export function ReadPage({ activeSlug, onSelectPost }: ReadPageProps) {
               <button
                 type="button"
                 onClick={() => setLimit((prev) => prev + POSTS_STEP)}
-                className="uc-btn w-full sm:w-1/2 py-[14px] px-[16px] text-base cursor-pointer"
+                className="uc-btn w-full max-w-md mx-auto py-[14px] px-[16px] text-base cursor-pointer"
               >
                 Load More Posts
               </button>

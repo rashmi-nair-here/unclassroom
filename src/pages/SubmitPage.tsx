@@ -89,7 +89,7 @@ export function SubmitPage({ onNavigate }: SubmitPageProps) {
                 type="button"
                 onClick={() => toggle(section.id)}
                 aria-expanded={isOpen}
-                className="w-full px-6 sm:px-8 py-5 flex items-center justify-between gap-4 text-left hover:bg-[#172444] transition-colors cursor-pointer"
+                className="w-full px-6 sm:px-8 py-5 flex items-center justify-between gap-4 text-left hover:bg-[#cf302b] transition-colors duration-300 ease-in-out cursor-pointer"
               >
                 <span className="font-display text-lg sm:text-xl text-[#ffcc33]">
                   {section.title}
@@ -192,19 +192,19 @@ export function SubmitPage({ onNavigate }: SubmitPageProps) {
         <p className="text-sm sm:text-base text-[#172444] mt-2 max-w-2xl mx-auto">
           Drop a question in the Question Jar, record a 30–60 second voice note in the Booth, or weigh in on the Agreement Slider.
         </p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-6 max-w-xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
           <a
             href={UNCLASSROOM_LINKS.submitForm}
             target="_blank"
             rel="noopener noreferrer"
-            className="uc-btn px-6 py-3 text-sm"
+            className="uc-btn w-full inline-flex items-center justify-center px-6 py-3 text-sm"
           >
             Open Submission Form
           </a>
           <button
             type="button"
             onClick={() => onNavigate('studio', 'stance')}
-            className="uc-btn-red px-6 py-3 text-sm cursor-pointer"
+            className="uc-btn-red w-full inline-flex items-center justify-center px-6 py-3 text-sm cursor-pointer"
           >
             Go to Interactive Studio
           </button>

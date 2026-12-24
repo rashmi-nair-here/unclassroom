@@ -29,11 +29,15 @@ service firebase.storage {
 
     // Reader audio & video responses: owners upload to their own folder only.
     match /responses/{uid}/{fileName} {
-      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid) || resource.metadata.status == 'approved';
+      allow read: if isAdmin()
+        || (isSignedIn() && request.auth.uid == uid)
+        || (resource.metadata != null && resource.metadata.status == 'approved');
       allow create: if isVerified()
         && request.auth.uid == uid
         && fileName.size() <= 160
         && fileName.matches('^[a-zA-Z0-9_\\-]+\\.(webm|mp4|ogg|m4a|wav)$')
+        && request.resource.metadata != null
+        && request.resource.metadata.status == 'pending'
         && isValidMediaFile();
       allow update: if isAdmin();
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == uid);

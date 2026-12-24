@@ -77,8 +77,8 @@ export function HomePage({ onNavigate, onOpenPost }: HomePageProps) {
           <h1 className="font-display text-[2rem] sm:text-[2.25rem] text-[#cf302b] m-0">
             Question Jar
           </h1>
-          <p className="text-base text-[#172444] mt-3 max-w-2xl mx-auto">
-            Browse color-coded sticky notes, draw a question at random, or drop your own for our next issue.
+          <p className="text-sm sm:text-base text-[#172444] mt-2.5 mb-0 max-w-xl mx-auto">
+            Drop a question you&apos;re curious about to spark future Unclassroom issues and reader conversations.
           </p>
         </div>
 
@@ -93,9 +93,6 @@ export function HomePage({ onNavigate, onOpenPost }: HomePageProps) {
           <h1 className="font-display text-[2rem] sm:text-[2.25rem] text-[#cf302b] m-0">
             Interactive Studio
           </h1>
-          <p className="text-base text-[#172444] mt-3 max-w-2xl mx-auto">
-            Three more reader-powered spaces for thoughtful debate, voice notes, and creative prompts — reviewed before appearing live.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-[24px]">

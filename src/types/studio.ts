@@ -41,6 +41,7 @@ export type AppRoute =
   | 'about'
   | 'studio'
   | 'prompts'
+  | 'my-submissions'
   | 'admin';
 
 export interface QuestionItem {
@@ -163,12 +164,75 @@ export const QUESTION_DESTINATIONS: QuestionDestination[] = [
   'Deep Dive',
 ];
 
-export const PROMPT_MOODS: Record<PromptMood, { label: string; description: string }> = {
-  reflective: { label: 'Reflective', description: 'Quiet inquiry & memory' },
-  playful: { label: 'Playful', description: 'Curiosity & delight' },
-  bold: { label: 'Bold', description: 'Sharp opinion & friction' },
-  intimate: { label: 'Intimate', description: 'Honest personal detail' },
-  observational: { label: 'Observational', description: 'Close looking & field notes' },
+export const PROMPT_MOODS: Record<
+  PromptMood,
+  {
+    label: string;
+    cardBg: string;
+    cardBorder: string;
+    ink: string;
+    dot: string;
+    backBg: string;
+    backBorder: string;
+    backText: string;
+    backAccent: string;
+  }
+> = {
+  reflective: {
+    label: 'Reflective',
+    cardBg: '#DCE3F5',
+    cardBorder: '#00165f',
+    ink: '#00165f',
+    dot: '#00165f',
+    backBg: '#00165f',
+    backBorder: '#141414',
+    backText: '#fffff0',
+    backAccent: '#ffcc33',
+  },
+  playful: {
+    label: 'Playful',
+    cardBg: '#FFF0B8',
+    cardBorder: '#B88600',
+    ink: '#3D2E00',
+    dot: '#E5B82E',
+    backBg: '#3D2E00',
+    backBorder: '#141414',
+    backText: '#FFF0B8',
+    backAccent: '#ffcc33',
+  },
+  bold: {
+    label: 'Bold',
+    cardBg: '#FADBD8',
+    cardBorder: '#cf302b',
+    ink: '#6B1714',
+    dot: '#cf302b',
+    backBg: '#cf302b',
+    backBorder: '#141414',
+    backText: '#fffff0',
+    backAccent: '#ffcc33',
+  },
+  intimate: {
+    label: 'Intimate',
+    cardBg: '#F6DFEA',
+    cardBorder: '#9A345A',
+    ink: '#581A33',
+    dot: '#9A345A',
+    backBg: '#581A33',
+    backBorder: '#141414',
+    backText: '#FFF5F8',
+    backAccent: '#ffcc33',
+  },
+  observational: {
+    label: 'Observational',
+    cardBg: '#DFEAD8',
+    cardBorder: '#1E5631',
+    ink: '#17331C',
+    dot: '#1E5631',
+    backBg: '#17331C',
+    backBorder: '#141414',
+    backText: '#F4F9F1',
+    backAccent: '#ffcc33',
+  },
 };
 
 // Synchronized validation bounds from firebase-blueprint.json

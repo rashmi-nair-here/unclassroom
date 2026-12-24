@@ -4,12 +4,11 @@ import { QUESTION_THEMES, type QuestionItem, type QuestionTheme } from '../types
 interface MasonJarSvgProps {
   questions: QuestionItem[];
   onSelectNote?: (question: QuestionItem) => void;
-  droppingTheme?: QuestionTheme | null;
   lidPopping?: boolean;
   compact?: boolean;
 }
 
-interface BallSlot {
+interface NoteSlot {
   cx: number;
   cy: number;
   r: number;
@@ -17,74 +16,46 @@ interface BallSlot {
   variant: number;
 }
 
-const BALL_SLOTS: BallSlot[] = [
-  { cx: 122, cy: 322, r: 28, rot: -14, variant: 0 },
-  { cx: 186, cy: 328, r: 30, rot: 22, variant: 1 },
-  { cx: 252, cy: 320, r: 27, rot: -8, variant: 2 },
-  { cx: 148, cy: 278, r: 29, rot: 36, variant: 3 },
-  { cx: 214, cy: 282, r: 28, rot: -26, variant: 0 },
-  { cx: 264, cy: 272, r: 24, rot: 15, variant: 1 },
-  { cx: 118, cy: 242, r: 25, rot: 48, variant: 2 },
-  { cx: 176, cy: 234, r: 28, rot: -32, variant: 3 },
-  { cx: 236, cy: 226, r: 26, rot: 18, variant: 0 },
-  { cx: 142, cy: 192, r: 26, rot: -19, variant: 1 },
-  { cx: 204, cy: 188, r: 27, rot: 29, variant: 2 },
-  { cx: 174, cy: 152, r: 24, rot: -42, variant: 3 },
+const NOTE_SLOTS: NoteSlot[] = [
+  { cx: 120, cy: 322, r: 27, rot: -12, variant: 0 },
+  { cx: 184, cy: 329, r: 29, rot: 16, variant: 1 },
+  { cx: 248, cy: 321, r: 26, rot: -9, variant: 2 },
+  { cx: 146, cy: 279, r: 28, rot: 22, variant: 3 },
+  { cx: 212, cy: 283, r: 27, rot: -18, variant: 0 },
+  { cx: 262, cy: 274, r: 23, rot: 11, variant: 1 },
+  { cx: 117, cy: 244, r: 24, rot: 31, variant: 2 },
+  { cx: 175, cy: 237, r: 27, rot: -24, variant: 3 },
+  { cx: 235, cy: 229, r: 25, rot: 14, variant: 0 },
+  { cx: 140, cy: 196, r: 25, rot: -15, variant: 1 },
+  { cx: 204, cy: 192, r: 26, rot: 21, variant: 2 },
+  { cx: 174, cy: 158, r: 22, rot: -28, variant: 3 },
 ];
 
-// Four irregular polygonal crumpled paper silhouettes (centered at 0,0, unit radius ~1)
-const CRUMPLED_SHAPES = [
+// Simple hand-doodled crumpled note silhouettes (no multi-facet gradients)
+const DOODLE_NOTES = [
   {
-    outer:
-      'M -0.86 -0.28 L -0.52 -0.86 L 0.14 -0.96 L 0.72 -0.66 L 0.98 -0.06 L 0.76 0.62 L 0.18 0.94 L -0.54 0.84 L -0.96 0.34 Z',
-    light: 'M -0.52 -0.86 L 0.14 -0.96 L 0.32 -0.24 L -0.28 -0.14 L -0.86 -0.28 Z',
-    shade: 'M 0.32 -0.24 L 0.98 -0.06 L 0.76 0.62 L 0.18 0.94 L -0.08 0.24 Z',
-    deep: 'M -0.96 0.34 L -0.28 -0.14 L -0.08 0.24 L 0.18 0.94 L -0.54 0.84 Z',
-    creases: [
-      'M -0.52 -0.86 L -0.28 -0.14 L 0.32 -0.24 L 0.72 -0.66',
-      'M -0.28 -0.14 L -0.08 0.24 L 0.76 0.62',
-      'M -0.96 0.34 L -0.08 0.24 L 0.18 0.94',
-    ],
+    path: 'M -0.88 -0.2 C -0.82 -0.78 -0.35 -0.96 0.16 -0.9 C 0.72 -0.84 0.98 -0.32 0.9 0.24 C 0.82 0.78 0.34 0.98 -0.2 0.9 C -0.76 0.82 -0.95 0.34 -0.88 -0.2 Z',
+    lineA: 'M -0.46 -0.28 Q -0.05 0.14 0.42 -0.18',
+    lineB: 'M -0.18 0.12 L 0.26 0.48',
   },
   {
-    outer:
-      'M -0.92 -0.12 L -0.62 -0.78 L 0.04 -0.94 L 0.68 -0.74 L 0.94 -0.18 L 0.82 0.56 L 0.22 0.98 L -0.46 0.88 L -0.9 0.42 Z',
-    light: 'M -0.62 -0.78 L 0.04 -0.94 L 0.68 -0.74 L 0.18 -0.18 L -0.34 -0.06 Z',
-    shade: 'M 0.18 -0.18 L 0.94 -0.18 L 0.82 0.56 L 0.22 0.98 L 0.04 0.28 Z',
-    deep: 'M -0.92 -0.12 L -0.34 -0.06 L 0.04 0.28 L -0.46 0.88 L -0.9 0.42 Z',
-    creases: [
-      'M 0.04 -0.94 L 0.18 -0.18 L 0.82 0.56',
-      'M -0.62 -0.78 L -0.34 -0.06 L 0.04 0.28 L 0.22 0.98',
-      'M -0.34 -0.06 L 0.18 -0.18',
-    ],
+    path: 'M -0.9 -0.08 C -0.84 -0.72 -0.28 -0.96 0.28 -0.88 C 0.84 -0.78 0.98 -0.22 0.88 0.34 C 0.78 0.86 0.24 0.98 -0.32 0.86 C -0.84 0.74 -0.96 0.42 -0.9 -0.08 Z',
+    lineA: 'M -0.38 -0.44 L 0.08 0.04 L 0.52 -0.12',
+    lineB: 'M -0.34 0.38 Q 0.04 0.16 0.28 0.56',
   },
   {
-    outer:
-      'M -0.88 -0.36 L -0.38 -0.92 L 0.28 -0.9 L 0.86 -0.44 L 0.96 0.22 L 0.56 0.82 L -0.08 0.96 L -0.68 0.72 L -0.98 0.14 Z',
-    light: 'M -0.38 -0.92 L 0.28 -0.9 L 0.16 -0.22 L -0.42 -0.32 Z',
-    shade: 'M 0.16 -0.22 L 0.86 -0.44 L 0.96 0.22 L 0.56 0.82 L -0.02 0.26 Z',
-    deep: 'M -0.98 0.14 L -0.42 -0.32 L -0.02 0.26 L -0.08 0.96 L -0.68 0.72 Z',
-    creases: [
-      'M -0.88 -0.36 L -0.42 -0.32 L 0.16 -0.22 L 0.28 -0.9',
-      'M 0.16 -0.22 L -0.02 0.26 L 0.56 0.82',
-      'M -0.42 -0.32 L -0.02 0.26 L -0.68 0.72',
-    ],
+    path: 'M -0.86 -0.34 C -0.68 -0.88 -0.08 -0.98 0.44 -0.8 C 0.94 -0.6 1.02 0.06 0.76 0.58 C 0.5 1.02 -0.22 0.98 -0.68 0.64 C -1.04 0.36 -0.98 -0.04 -0.86 -0.34 Z',
+    lineA: 'M -0.52 -0.04 Q 0.02 -0.32 0.46 0.18',
+    lineB: 'M -0.08 0.02 L -0.36 0.5',
   },
   {
-    outer:
-      'M -0.94 -0.22 L -0.48 -0.88 L 0.18 -0.98 L 0.78 -0.58 L 0.92 0.12 L 0.64 0.78 L 0.04 0.92 L -0.62 0.8 L -0.96 0.28 Z',
-    light: 'M -0.48 -0.88 L 0.18 -0.98 L 0.78 -0.58 L 0.12 -0.1 L -0.46 -0.26 Z',
-    shade: 'M 0.12 -0.1 L 0.92 0.12 L 0.64 0.78 L 0.04 0.92 L -0.12 0.3 Z',
-    deep: 'M -0.94 -0.22 L -0.46 -0.26 L -0.12 0.3 L -0.62 0.8 L -0.96 0.28 Z',
-    creases: [
-      'M 0.18 -0.98 L 0.12 -0.1 L 0.64 0.78',
-      'M -0.94 -0.22 L -0.46 -0.26 L 0.12 -0.1 L 0.92 0.12',
-      'M -0.46 -0.26 L -0.12 0.3 L 0.04 0.92',
-    ],
+    path: 'M -0.92 -0.18 C -0.76 -0.8 -0.14 -1.0 0.38 -0.86 C 0.86 -0.72 0.96 -0.14 0.88 0.4 C 0.78 0.9 0.16 1.02 -0.38 0.86 C -0.88 0.7 -1.02 0.26 -0.92 -0.18 Z',
+    lineA: 'M -0.4 -0.34 Q 0.12 -0.02 0.5 -0.3',
+    lineB: 'M -0.18 0.22 Q 0.12 0.44 0.36 0.14',
   },
 ];
 
-function CrumpledPaperBall({
+function DoodlePaperNote({
   cx,
   cy,
   r,
@@ -94,7 +65,6 @@ function CrumpledPaperBall({
   interactive,
   onClick,
   ariaLabel,
-  className = '',
 }: {
   cx: number;
   cy: number;
@@ -105,10 +75,9 @@ function CrumpledPaperBall({
   interactive?: boolean;
   onClick?: () => void;
   ariaLabel?: string;
-  className?: string;
 }) {
   const palette = QUESTION_THEMES[theme];
-  const shape = CRUMPLED_SHAPES[variant % CRUMPLED_SHAPES.length];
+  const doodle = DOODLE_NOTES[variant % DOODLE_NOTES.length];
 
   return (
     <g
@@ -127,55 +96,39 @@ function CrumpledPaperBall({
             }
           : undefined
       }
-      className={`${
+      className={
         interactive
-          ? 'cursor-pointer transition-transform duration-200 hover:opacity-95 focus:outline-none'
+          ? 'cursor-pointer transition-opacity duration-200 hover:opacity-85 focus:outline-none'
           : ''
-      } ${className}`}
+      }
     >
-      {/* Contact shadow under each crumpled ball */}
-      <path d={shape.outer} transform="translate(0.06 0.12)" fill="#141414" fillOpacity="0.18" />
-
-      {/* Base paper silhouette */}
+      {/* Flat hand-drawn note silhouette */}
       <path
-        d={shape.outer}
+        d={doodle.path}
         fill={palette.noteBg}
-        stroke={palette.noteBorder}
-        strokeWidth="0.065"
+        stroke="#141414"
+        strokeWidth="0.11"
+        strokeLinecap="round"
         strokeLinejoin="round"
       />
-
-      {/* Top sunlit facet */}
-      <path d={shape.light} fill="#FFFFFF" fillOpacity="0.38" />
-
-      {/* Right shaded fold facet */}
-      <path d={shape.shade} fill={palette.noteBorder} fillOpacity="0.28" />
-
-      {/* Deepest bottom-left crease pocket */}
-      <path d={shape.deep} fill={palette.ink} fillOpacity="0.13" />
-
-      {/* Crisp crease fold lines */}
-      {shape.creases.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill="none"
-          stroke={palette.ink}
-          strokeOpacity={i === 0 ? 0.34 : 0.24}
-          strokeWidth="0.045"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
-
-      {/* Highlight ridge */}
+      {/* Two quick marker crease doodles */}
       <path
-        d="M -0.42 -0.52 L 0.08 -0.62"
+        d={doodle.lineA}
         fill="none"
-        stroke="#FFFFFF"
-        strokeOpacity="0.55"
-        strokeWidth="0.06"
+        stroke="#141414"
+        strokeOpacity="0.65"
+        strokeWidth="0.07"
         strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d={doodle.lineB}
+        fill="none"
+        stroke="#141414"
+        strokeOpacity="0.5"
+        strokeWidth="0.065"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </g>
   );
@@ -184,58 +137,36 @@ function CrumpledPaperBall({
 export function MasonJarSvg({
   questions,
   onSelectNote,
-  droppingTheme = null,
   lidPopping = false,
   compact = false,
 }: MasonJarSvgProps) {
-  const visibleNotes = questions.slice(0, BALL_SLOTS.length);
+  const visibleNotes = questions.slice(0, NOTE_SLOTS.length);
 
   return (
     <div
       className={`relative w-full ${
-        compact ? 'max-w-[260px]' : 'max-w-[340px]'
+        compact ? 'max-w-[260px]' : 'max-w-[330px]'
       } mx-auto select-none`}
     >
       <svg
         viewBox="0 0 380 400"
         role="img"
-        aria-label={`Glass mason jar holding ${questions.length} crumpled question notes`}
-        className="w-full h-auto drop-shadow-[0_18px_28px_rgba(28,25,23,0.1)]"
+        aria-label={`Hand-drawn mason jar holding ${questions.length} question notes`}
+        className="w-full h-auto overflow-visible"
       >
         <defs>
-          <linearGradient id="jarGlass" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.65" />
-            <stop offset="18%" stopColor="#F8F5EE" stopOpacity="0.28" />
-            <stop offset="52%" stopColor="#EFE9DF" stopOpacity="0.12" />
-            <stop offset="84%" stopColor="#FFFFFF" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#E4DDD2" stopOpacity="0.55" />
-          </linearGradient>
-          <linearGradient id="jarRim" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#E9E2D7" />
-            <stop offset="100%" stopColor="#BFB4A3" />
-          </linearGradient>
-          <clipPath id="jarBodyClip">
-            <path d="M 118 106 L 262 106 C 282 118 300 138 300 166 L 300 328 C 300 354 278 370 250 370 L 130 370 C 102 370 80 354 80 328 L 80 166 C 80 138 98 118 118 106 Z" />
+          <clipPath id="doodleJarClip">
+            <path d="M 118 116 L 260 114 C 282 126 300 144 299 170 L 296 330 C 296 356 274 370 248 371 L 128 370 C 102 369 82 354 81 329 L 79 171 C 79 144 96 127 118 116 Z" />
           </clipPath>
         </defs>
 
-        {/* Ground shadow */}
-        <ellipse cx="190" cy="376" rx="108" ry="12" fill="#1C1917" fillOpacity="0.1" />
-
-        {/* Back glass tint */}
-        <path
-          d="M 118 106 L 262 106 C 282 118 300 138 300 166 L 300 328 C 300 354 278 370 250 370 L 130 370 C 102 370 80 354 80 328 L 80 166 C 80 138 98 118 118 106 Z"
-          fill="#EAE3D7"
-          fillOpacity="0.45"
-        />
-
-        {/* Crumpled paper balls inside jar */}
-        <g clipPath="url(#jarBodyClip)">
+        {/* Paper notes tucked inside the jar */}
+        <g clipPath="url(#doodleJarClip)">
           {visibleNotes.map((q, idx) => {
-            const slot = BALL_SLOTS[idx];
+            const slot = NOTE_SLOTS[idx];
             const interactive = Boolean(onSelectNote);
             return (
-              <CrumpledPaperBall
+              <DoodlePaperNote
                 key={q.id}
                 cx={slot.cx}
                 cy={slot.cy}
@@ -244,129 +175,171 @@ export function MasonJarSvg({
                 variant={slot.variant}
                 theme={q.theme}
                 interactive={interactive}
-                ariaLabel={`Open crumpled ${QUESTION_THEMES[q.theme].label} note by ${q.authorName}`}
+                ariaLabel={`Open ${QUESTION_THEMES[q.theme].label} note by ${q.authorName}`}
                 onClick={interactive ? () => onSelectNote?.(q) : undefined}
               />
             );
           })}
-
-          {/* Dropping crumpled ball animation when user submits */}
-          {droppingTheme && (
-            <g className="animate-note-drop">
-              <CrumpledPaperBall
-                cx={190}
-                cy={142}
-                r={26}
-                rot={18}
-                variant={2}
-                theme={droppingTheme}
-              />
-            </g>
-          )}
         </g>
 
-        {/* Glass front overlay & highlights */}
+        {/* Hand-drawn jar body outline (slightly asymmetric for marker-sketch charm) */}
         <path
-          d="M 118 106 L 262 106 C 282 118 300 138 300 166 L 300 328 C 300 354 278 370 250 370 L 130 370 C 102 370 80 354 80 328 L 80 166 C 80 138 98 118 118 106 Z"
-          fill="url(#jarGlass)"
-          stroke="#C2B8A8"
-          strokeWidth="2"
+          d="M 116 114 L 262 112 C 284 125 302 143 301 170 L 298 331 C 298 358 275 372 248 373 L 128 372 C 100 371 80 356 79 330 L 77 171 C 77 144 95 126 116 114 Z"
+          fill="none"
+          stroke="var(--uc-ink)"
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
 
-        {/* Vertical glass reflections */}
+        {/* Two simple sketchy shine dashes on the left glass wall */}
         <path
-          d="M 102 160 L 102 326 C 102 338 109 348 120 352"
+          d="M 99 172 L 99 232"
           fill="none"
-          stroke="#FFFFFF"
-          strokeOpacity="0.72"
-          strokeWidth="7"
+          stroke="var(--uc-ink)"
+          strokeOpacity="0.28"
+          strokeWidth="4.5"
           strokeLinecap="round"
         />
         <path
-          d="M 278 168 L 278 310"
+          d="M 100 250 L 100 264"
           fill="none"
-          stroke="#FFFFFF"
-          strokeOpacity="0.42"
-          strokeWidth="3.5"
+          stroke="var(--uc-ink)"
+          strokeOpacity="0.28"
+          strokeWidth="4.5"
           strokeLinecap="round"
         />
 
-        {/* Archival paper label band */}
-        <rect
-          x="126"
-          y="218"
-          width="128"
-          height="50"
-          rx="4"
-          fill="#fffff0"
-          fillOpacity="0.9"
-          stroke="#00165f"
-          strokeWidth="1.5"
-          className="pointer-events-none"
-        />
-        <text
-          x="190"
-          y="240"
-          textAnchor="middle"
-          fontFamily="Mochiy Pop P One, sans-serif"
-          fontSize="12"
-          fill="#cf302b"
-          className="pointer-events-none"
-        >
-          Question Jar
-        </text>
-        <text
-          x="190"
-          y="257"
-          textAnchor="middle"
-          fontFamily="Public Sans, sans-serif"
-          fontSize="10"
-          fontWeight="600"
-          fill="#00165f"
-          className="pointer-events-none"
-        >
-          {questions.length} {questions.length === 1 ? 'NOTE' : 'NOTES'}
-        </text>
-
-        {/* Glass neck */}
-        <rect
-          x="116"
-          y="82"
-          width="148"
-          height="24"
-          rx="4"
-          fill="url(#jarRim)"
-          stroke="#00165f"
-          strokeWidth="1.2"
+        {/* Subtle sketched base curve inside bottom of jar */}
+        <path
+          d="M 114 356 Q 189 361 264 356"
+          fill="none"
+          stroke="var(--uc-ink)"
+          strokeOpacity="0.22"
+          strokeWidth="3"
+          strokeLinecap="round"
         />
 
-        {/* Lid pops up when opening jar to pull a note */}
-        <g className={lidPopping ? 'animate-jar-lid-pop' : ''}>
+        {/* Hand-taped paper label tilted slightly on front of jar */}
+        <g transform="rotate(-2.5 190 245)" className="pointer-events-none">
           <rect
-            x="108"
-            y="52"
-            width="164"
-            height="32"
-            rx="6"
-            fill="#00165f"
+            x="124"
+            y="218"
+            width="132"
+            height="54"
+            rx="5"
+            fill="#fffff0"
             stroke="#141414"
-            strokeWidth="1.5"
+            strokeWidth="3.2"
+            strokeLinejoin="round"
           />
-          <line x1="122" y1="52" x2="122" y2="84" stroke="#fffff0" strokeOpacity="0.18" strokeWidth="2" />
-          <line x1="150" y1="52" x2="150" y2="84" stroke="#fffff0" strokeOpacity="0.18" strokeWidth="2" />
-          <line x1="190" y1="52" x2="190" y2="84" stroke="#fffff0" strokeOpacity="0.18" strokeWidth="2" />
-          <line x1="230" y1="52" x2="230" y2="84" stroke="#fffff0" strokeOpacity="0.18" strokeWidth="2" />
-          <line x1="258" y1="52" x2="258" y2="84" stroke="#fffff0" strokeOpacity="0.18" strokeWidth="2" />
+          {/* Little masking tape strips on top corners */}
           <rect
-            x="116"
-            y="44"
-            width="148"
-            height="10"
-            rx="4"
+            x="118"
+            y="211"
+            width="28"
+            height="11"
+            rx="2"
+            transform="rotate(-26 132 216)"
+            fill="#ffcc33"
+            fillOpacity="0.9"
+            stroke="#141414"
+            strokeWidth="1.8"
+          />
+          <rect
+            x="234"
+            y="212"
+            width="28"
+            height="11"
+            rx="2"
+            transform="rotate(24 248 217)"
+            fill="#ffcc33"
+            fillOpacity="0.9"
+            stroke="#141414"
+            strokeWidth="1.8"
+          />
+          <text
+            x="190"
+            y="241"
+            textAnchor="middle"
+            fontFamily="Mochiy Pop P One, sans-serif"
+            fontSize="12.5"
+            fill="#cf302b"
+          >
+            Question Jar
+          </text>
+          <text
+            x="190"
+            y="259"
+            textAnchor="middle"
+            fontFamily="Public Sans, sans-serif"
+            fontSize="10.5"
+            fontWeight="700"
+            fill="#00165f"
+          >
+            {questions.length} {questions.length === 1 ? 'note' : 'notes'}
+          </text>
+        </g>
+
+        {/* Glass neck & crimson twine tie */}
+        <path
+          d="M 114 88 L 264 87 L 262 112 L 116 114 Z"
+          fill="none"
+          stroke="var(--uc-ink)"
+          strokeWidth="4.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M 111 101 Q 189 106 267 100"
+          fill="none"
+          stroke="#cf302b"
+          strokeWidth="5.5"
+          strokeLinecap="round"
+        />
+        {/* Cute little twine bow tails on right side of neck */}
+        <path
+          d="M 255 102 C 276 92 288 104 272 112 C 264 116 256 108 255 102 Z"
+          fill="none"
+          stroke="#cf302b"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M 255 105 Q 272 122 278 134"
+          fill="none"
+          stroke="#cf302b"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+
+        {/* Hand-drawn lid that pops off when drawing a note */}
+        <g className={lidPopping ? 'animate-jar-lid-pop' : ''}>
+          {/* Main flat yellow lid cap */}
+          <path
+            d="M 106 54 Q 189 48 272 54 L 274 82 Q 189 87 104 82 Z"
             fill="#ffcc33"
             stroke="#141414"
-            strokeWidth="1.2"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
+          {/* Navy lid rim band */}
+          <path
+            d="M 112 72 Q 189 76 266 72 L 268 85 Q 189 90 110 85 Z"
+            fill="#00165f"
+            stroke="#141414"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {/* Simple sketchy vertical grip ticks */}
+          <line x1="138" y1="57" x2="137" y2="68" stroke="#141414" strokeWidth="2.8" strokeLinecap="round" />
+          <line x1="164" y1="55" x2="164" y2="67" stroke="#141414" strokeWidth="2.8" strokeLinecap="round" />
+          <line x1="190" y1="54" x2="190" y2="66" stroke="#141414" strokeWidth="2.8" strokeLinecap="round" />
+          <line x1="216" y1="55" x2="216" y2="67" stroke="#141414" strokeWidth="2.8" strokeLinecap="round" />
+          <line x1="242" y1="57" x2="243" y2="68" stroke="#141414" strokeWidth="2.8" strokeLinecap="round" />
         </g>
       </svg>
     </div>

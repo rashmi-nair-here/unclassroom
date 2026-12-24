@@ -58,7 +58,6 @@ export function QuestionJar() {
   const [isCollapsing, setIsCollapsing] = useState(false);
   const [lidPopping, setLidPopping] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => getJarSoundEnabled());
-  const [droppingTheme, setDroppingTheme] = useState<QuestionTheme | null>(null);
 
   const [text, setText] = useState('');
   const [theme, setTheme] = useState<QuestionTheme>('craft');
@@ -231,8 +230,6 @@ export function QuestionJar() {
         markCooldown('question');
         setCooldownSec(settings.cooldownSeconds);
         playPaperCrumpleSound();
-        setDroppingTheme(theme);
-        window.setTimeout(() => setDroppingTheme(null), 900);
         setText('');
       }
     } catch {
@@ -246,21 +243,20 @@ export function QuestionJar() {
     <div className="space-y-14">
       {/* Top interactive jar + submission split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left: SVG Mason Jar with Crumpled Paper Balls */}
-        <div className="lg:col-span-5 uc-card p-7 flex flex-col items-center">
+        {/* Left: Hand-drawn transparent Mason Jar */}
+        <div className="lg:col-span-5 py-4 px-2 flex flex-col items-center">
           <MasonJarSvg
             questions={filteredQuestions}
-            droppingTheme={droppingTheme}
             lidPopping={lidPopping}
             onSelectNote={openNoteWithPop}
           />
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          <div className="mt-5 w-full flex items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={handleDrawRandom}
               disabled={allDisplayQuestions.length === 0}
-              className="uc-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm cursor-pointer disabled:opacity-45"
+              className="uc-btn flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm cursor-pointer disabled:opacity-45"
             >
               <Shuffle className="w-4 h-4" aria-hidden="true" />
               Pop open a note
@@ -272,7 +268,7 @@ export function QuestionJar() {
               aria-label={soundEnabled ? 'Mute jar pop sound' : 'Enable jar pop sound'}
               aria-pressed={!soundEnabled}
               title={soundEnabled ? 'Sound on' : 'Sound muted'}
-              className="inline-flex items-center justify-center w-10 h-10 rounded-[10px] border-2 border-[#00165f]/25 bg-[#fffff0] text-[#00165f] hover:border-[#00165f] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-[10px] border-2 border-[#00165f]/25 bg-[#fffff0] text-[#00165f] hover:border-[#00165f] transition-colors cursor-pointer"
             >
               {soundEnabled ? (
                 <Volume2 className="w-4 h-4" aria-hidden="true" />
@@ -281,10 +277,6 @@ export function QuestionJar() {
               )}
             </button>
           </div>
-
-          <p className="mt-3 text-xs text-[#172444] text-center">
-            Click any crumpled note ball inside the jar to pop it open and uncrumple it.
-          </p>
         </div>
 
         {/* Right: Drop a Question Form */}
@@ -296,9 +288,6 @@ export function QuestionJar() {
             <h2 className="font-display text-2xl lg:text-3xl text-[#cf302b]">
               What should we think about next?
             </h2>
-            <p className="text-sm text-[#172444] mt-2">
-              Notes are checked automatically for safety and private details, then reviewed before joining the public jar.
-            </p>
           </div>
 
           <label className="block">
@@ -422,21 +411,21 @@ export function QuestionJar() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[#141414]/15">
-            <p className="text-xs text-[#172444]">
-              {!user
-                ? 'You will be asked to sign in with Google when submitting.'
-                : cooldownSec > 0
-                  ? `Cooldown active · ${formatCooldown(cooldownSec)} remaining`
-                  : '15-minute cooldown between notes · reviewed before publishing.'}
-            </p>
+          <div className="flex flex-col items-center gap-2.5 pt-3 border-t border-[#141414]/15">
+            {(!user || cooldownSec > 0) && (
+              <p className="text-xs text-[#172444] text-center m-0">
+                {!user
+                  ? 'You will be asked to sign in with Google when submitting.'
+                  : `Cooldown active · ${formatCooldown(cooldownSec)} remaining`}
+              </p>
+            )}
             <button
               type="submit"
               disabled={submitting || cooldownSec > 0}
-              className="uc-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm disabled:opacity-50 cursor-pointer"
+              className="uc-btn w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm disabled:opacity-50 cursor-pointer"
             >
               <Send className="w-4 h-4" aria-hidden="true" />
-              {submitting ? 'Dropping note...' : 'Drop into Jar'}
+              {submitting ? 'Sending for review...' : 'Submit for review'}
             </button>
           </div>
         </form>
@@ -444,27 +433,23 @@ export function QuestionJar() {
 
       {/* Browse Filterable Grid */}
       <section className="pt-8 border-t-2 border-[#141414]/15">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h3 className="font-display text-2xl text-[#cf302b]">Notes on the board</h3>
-            <p className="text-xs text-[#172444] mt-1">
-              {approvedQuestions.length > 0
-                ? 'Showing live community submissions.'
-                : 'No approved notes yet — drop the first question above.'}
-            </p>
-          </div>
+        <div className="flex flex-col items-center gap-3 mb-8 text-center">
+          <h3 className="font-display text-2xl text-[#cf302b] m-0">Notes on the board</h3>
+          <p className="text-sm text-[#172444] max-w-xl mx-auto mb-0">
+            Browse approved questions from readers, upvote favorites, or flag anything off-topic.
+          </p>
 
           <div
             role="tablist"
             aria-label="Filter questions by theme"
-            className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#1414141d] rounded-[12px]"
+            className="w-full flex flex-wrap items-center justify-center gap-1.5 p-1.5 bg-[#1414141d] rounded-[12px]"
           >
             <button
               type="button"
               role="tab"
               aria-selected={themeFilter === 'all'}
               onClick={() => setThemeFilter('all')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-3.5 py-2 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer whitespace-nowrap ${
                 themeFilter === 'all'
                   ? 'bg-[#00165f] text-[#ffcc33] shadow-sm'
                   : 'text-[#141414] hover:bg-[#fffff0]/70'
@@ -479,7 +464,7 @@ export function QuestionJar() {
                 role="tab"
                 aria-selected={themeFilter === key}
                 onClick={() => setThemeFilter(key)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-3.5 py-2 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer whitespace-nowrap ${
                   themeFilter === key
                     ? 'bg-[#00165f] text-[#ffcc33] shadow-sm'
                     : 'text-[#141414] hover:bg-[#fffff0]/70'
@@ -673,7 +658,7 @@ export function QuestionJar() {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="w-full sm:w-auto flex flex-wrap items-center justify-center gap-2.5">
                 {activeDrawnNote.status === 'approved' && (
                   <button
                     type="button"

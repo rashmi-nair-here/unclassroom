@@ -32,6 +32,7 @@ import {
   deleteObject,
   getDownloadURL,
   ref as storageRef,
+  updateMetadata,
   uploadBytesResumable,
 } from 'firebase/storage';
 import {
@@ -73,6 +74,7 @@ interface StudioNotice {
   id: string;
   tone: 'success' | 'error' | 'info';
   text: string;
+  exiting?: boolean;
 }
 
 interface StudioContextValue {
@@ -101,6 +103,8 @@ interface StudioContextValue {
   myStances: StanceItem[];
   adminStances: StanceItem[];
 
+  hasSubmissions: boolean;
+
   directoryUsers: UserProfileItem[];
 
   settings: ModerationSettings;
@@ -113,6 +117,8 @@ interface StudioContextValue {
   notices: StudioNotice[];
   pushNotice: (tone: StudioNotice['tone'], text: string) => void;
   dismissNotice: (id: string) => void;
+  storageError: string | null;
+  clearStorageError: () => void;
 
   refreshPublicData: () => Promise<void>;
   refreshAdminData: () => Promise<void>;
@@ -137,6 +143,27 @@ interface StudioContextValue {
   }) => Promise<boolean>;
 
   submitStance: (input: {
+    score: number;
+    reasoning: string;
+    authorName: string;
+  }) => Promise<boolean>;
+
+  updateOwnQuestion: (input: {
+    id: string;
+    text: string;
+    theme: QuestionTheme;
+    destination: QuestionDestination;
+    authorName: string;
+  }) => Promise<boolean>;
+
+  updateOwnMediaResponse: (input: {
+    id: string;
+    caption: string;
+    authorName: string;
+  }) => Promise<boolean>;
+
+  updateOwnStance: (input: {
+    id: string;
     score: number;
     reasoning: string;
     authorName: string;
@@ -244,17 +271,32 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [userFlags, setUserFlags] = useState<Record<string, boolean>>({});
   const [handoff, setHandoff] = useState<StudioHandoff | null>(null);
   const [notices, setNotices] = useState<StudioNotice[]>([]);
+  const [storageError, setStorageError] = useState<string | null>(null);
 
-  const pushNotice = useCallback((tone: StudioNotice['tone'], text: string) => {
-    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    setNotices((prev) => [...prev.slice(-2), { id, tone, text }]);
-    window.setTimeout(() => {
-      setNotices((prev) => prev.filter((n) => n.id !== id));
-    }, 5200);
+  const clearStorageError = useCallback(() => {
+    setStorageError(null);
   }, []);
 
   const dismissNotice = useCallback((id: string) => {
-    setNotices((prev) => prev.filter((n) => n.id !== id));
+    setNotices((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, exiting: true } : n))
+    );
+    window.setTimeout(() => {
+      setNotices((prev) => prev.filter((n) => n.id !== id));
+    }, 260);
+  }, []);
+
+  const pushNotice = useCallback((tone: StudioNotice['tone'], text: string) => {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    setNotices((prev) => [...prev.slice(-2), { id, tone, text, exiting: false }]);
+    window.setTimeout(() => {
+      setNotices((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, exiting: true } : n))
+      );
+      window.setTimeout(() => {
+        setNotices((prev) => prev.filter((n) => n.id !== id));
+      }, 260);
+    }, 5200);
   }, []);
 
   // Test Firestore connectivity once on boot
@@ -415,11 +457,13 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const questions = qSnap.docs
         .filter((d) => !d.id.startsWith('seed_q_'))
         .map((d) => ({ id: d.id, ...(d.data() as Omit<QuestionItem, 'id'>) }))
+        .filter((item) => item.status === 'approved')
         .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
       setApprovedQuestions(questions);
 
       const media = mSnap.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<MediaResponseItem, 'id'>) }))
+        .filter((item) => item.status === 'approved')
         .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
       setApprovedMedia(media);
 
@@ -431,6 +475,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const stances = sSnap.docs
         .filter((d) => !d.id.startsWith('seed_s_'))
         .map((d) => ({ id: d.id, ...(d.data() as Omit<StanceItem, 'id'>) }))
+        .filter((item) => item.status === 'approved')
         .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
       setApprovedStances(stances);
     } catch (err) {
@@ -457,17 +502,17 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setMyQuestions(
         qSnap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<QuestionItem, 'id'>) }))
-          .filter((item) => item.status !== 'approved')
+          .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0))
       );
       setMyMedia(
         mSnap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<MediaResponseItem, 'id'>) }))
-          .filter((item) => item.status !== 'approved')
+          .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0))
       );
       setMyStances(
         sSnap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<StanceItem, 'id'>) }))
-          .filter((item) => item.status !== 'approved')
+          .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0))
       );
     } catch (err) {
       console.error('User submissions fetch error:', err);
@@ -657,7 +702,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         });
         pushNotice(
           'success',
-          'Note submitted! It will appear in the Question Jar once approved by a moderator.'
+          'Note submitted! View or edit it within 24 hours in My Submissions.'
         );
         trackEvent('studio_engage', 'jar');
         await refreshPublicData();
@@ -699,6 +744,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         (input.mediaType === 'video' ? 'video/webm' : 'audio/webm')
       );
 
+      setStorageError(null);
       let downloadUrl = '';
       try {
         downloadUrl = await new Promise<string>((resolve, reject) => {
@@ -724,11 +770,29 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           );
         });
       } catch (err) {
-        console.error('Storage upload error:', err);
-        pushNotice(
-          'error',
-          'Upload failed. Ensure Firebase Storage is enabled in your Firebase console with storage.rules deployed.'
-        );
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code ?? '')
+            : '';
+        let detail =
+          'Upload failed. Make sure Firebase Storage is enabled in Firebase Console and storage.rules is published.';
+        if (code === 'storage/unauthorized') {
+          detail =
+            'Permission denied (storage/unauthorized). Publish storage.rules in Firebase Console → Storage → Rules and sign in with a verified Google account.';
+        } else if (code === 'storage/bucket-not-found' || code === 'storage/project-not-found') {
+          detail =
+            'Firebase Storage bucket not found. Open Firebase Console → Build → Storage and click Get Started to create your default bucket.';
+        } else if (code === 'storage/retry-limit-exceeded') {
+          detail =
+            'Upload timed out (possible Storage CORS or network block). Check your connection and Firebase Storage bucket setup.';
+        } else if (code === 'storage/quota-exceeded') {
+          detail = 'Firebase Storage quota exceeded for this project.';
+        } else if (code) {
+          detail = `Upload failed (${code}). Check Firebase Storage setup and storage.rules.`;
+        }
+        console.error('Storage upload error:', code || err, err);
+        setStorageError(detail);
+        pushNotice('error', detail);
         return false;
       }
 
@@ -737,7 +801,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           authorId: auth.currentUser.uid,
           authorName: sanitizeAuthorName(input.authorName),
           caption: input.caption.trim().slice(0, 220),
-          promptText: input.promptText.trim().slice(0, 300),
+          promptText: (input.promptText.trim() || DEFAULT_BOOTH_PROMPT).slice(0, 300),
           mediaType: input.mediaType,
           storagePath: path,
           downloadUrl,
@@ -750,9 +814,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        setStorageError(null);
         pushNotice(
           'success',
-          'Recording received! It will appear publicly once approved by a moderator.'
+          'Recording saved! View or edit it within 24 hours in My Submissions.'
         );
         trackEvent('studio_engage', 'booth');
         await refreshPublicData();
@@ -760,7 +825,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         if (isStaff) await refreshAdminData();
         return true;
       } catch (err) {
-        pushNotice('error', 'Saved recording file, but could not record metadata.');
+        const msg =
+          err instanceof Error && err.message.includes('permission-denied')
+            ? 'Recording uploaded, but Firestore denied saving metadata. Redeploy firestore.rules.'
+            : 'Recording uploaded, but could not save metadata to Firestore.';
+        setStorageError(msg);
+        pushNotice('error', msg);
         handleFirestoreError(err, OperationType.CREATE, `mediaResponses/${responseId}`);
       }
     },
@@ -793,7 +863,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         });
         pushNotice(
           'success',
-          'Stance submitted! It will appear in the feed once approved by a moderator.'
+          'Stance submitted! View or edit it within 24 hours in My Submissions.'
         );
         trackEvent('studio_engage', 'stance');
         await refreshPublicData();
@@ -806,6 +876,152 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [isStaff, pushNotice, refreshAdminData, refreshMyData, refreshPublicData, settings.debatePromptId]
+  );
+
+  const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+  const updateOwnQuestion = useCallback(
+    async (input: {
+      id: string;
+      text: string;
+      theme: QuestionTheme;
+      destination: QuestionDestination;
+      authorName: string;
+    }): Promise<boolean> => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
+        pushNotice('info', 'Please sign in with Google to edit your question.');
+        return false;
+      }
+      const existing = myQuestions.find((q) => q.id === input.id && q.authorId === uid);
+      if (!existing) return false;
+      const createdMs = existing.createdAt?.toMillis() ?? 0;
+      if (!createdMs || Date.now() - createdMs >= EDIT_WINDOW_MS) {
+        pushNotice('error', 'The 24-hour edit window for this note has closed.');
+        return false;
+      }
+      try {
+        await updateDoc(doc(db, 'questions', input.id), {
+          text: input.text.trim().slice(0, 280),
+          theme: input.theme,
+          destination: input.destination,
+          authorName: sanitizeAuthorName(input.authorName),
+          status: 'pending',
+          updatedAt: serverTimestamp(),
+        });
+        pushNotice(
+          'success',
+          existing.status === 'approved'
+            ? 'Question updated and sent back for quick re-review.'
+            : 'Question updated.'
+        );
+        await Promise.all([
+          refreshPublicData(),
+          refreshMyData(uid),
+          isStaff ? refreshAdminData() : Promise.resolve(),
+        ]);
+        return true;
+      } catch (err) {
+        pushNotice('error', 'Could not update your question. It may be past the 24-hour window.');
+        console.error('Update own question failed:', err);
+        return false;
+      }
+    },
+    [EDIT_WINDOW_MS, isStaff, myQuestions, pushNotice, refreshAdminData, refreshMyData, refreshPublicData]
+  );
+
+  const updateOwnMediaResponse = useCallback(
+    async (input: {
+      id: string;
+      caption: string;
+      authorName: string;
+    }): Promise<boolean> => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
+        pushNotice('info', 'Please sign in with Google to edit your recording.');
+        return false;
+      }
+      const existing = myMedia.find((m) => m.id === input.id && m.authorId === uid);
+      if (!existing) return false;
+      const createdMs = existing.createdAt?.toMillis() ?? 0;
+      if (!createdMs || Date.now() - createdMs >= EDIT_WINDOW_MS) {
+        pushNotice('error', 'The 24-hour edit window for this recording has closed.');
+        return false;
+      }
+      try {
+        await updateDoc(doc(db, 'mediaResponses', input.id), {
+          caption: input.caption.trim().slice(0, 220),
+          authorName: sanitizeAuthorName(input.authorName),
+          status: 'pending',
+          updatedAt: serverTimestamp(),
+        });
+        pushNotice(
+          'success',
+          existing.status === 'approved'
+            ? 'Recording updated and sent back for quick re-review.'
+            : 'Recording updated.'
+        );
+        await Promise.all([
+          refreshPublicData(),
+          refreshMyData(uid),
+          isStaff ? refreshAdminData() : Promise.resolve(),
+        ]);
+        return true;
+      } catch (err) {
+        pushNotice('error', 'Could not update your recording. It may be past the 24-hour window.');
+        console.error('Update own media failed:', err);
+        return false;
+      }
+    },
+    [EDIT_WINDOW_MS, isStaff, myMedia, pushNotice, refreshAdminData, refreshMyData, refreshPublicData]
+  );
+
+  const updateOwnStance = useCallback(
+    async (input: {
+      id: string;
+      score: number;
+      reasoning: string;
+      authorName: string;
+    }): Promise<boolean> => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
+        pushNotice('info', 'Please sign in with Google to edit your stance.');
+        return false;
+      }
+      const existing = myStances.find((s) => s.id === input.id && s.authorId === uid);
+      if (!existing) return false;
+      const createdMs = existing.createdAt?.toMillis() ?? 0;
+      if (!createdMs || Date.now() - createdMs >= EDIT_WINDOW_MS) {
+        pushNotice('error', 'The 24-hour edit window for this stance has closed.');
+        return false;
+      }
+      try {
+        await updateDoc(doc(db, 'stances', input.id), {
+          score: Math.min(100, Math.max(0, Math.round(input.score))),
+          reasoning: input.reasoning.trim().slice(0, 420),
+          authorName: sanitizeAuthorName(input.authorName),
+          status: 'pending',
+          updatedAt: serverTimestamp(),
+        });
+        pushNotice(
+          'success',
+          existing.status === 'approved'
+            ? 'Stance updated and sent back for quick re-review.'
+            : 'Stance updated.'
+        );
+        await Promise.all([
+          refreshPublicData(),
+          refreshMyData(uid),
+          isStaff ? refreshAdminData() : Promise.resolve(),
+        ]);
+        return true;
+      } catch (err) {
+        pushNotice('error', 'Could not update your stance. It may be past the 24-hour window.');
+        console.error('Update own stance failed:', err);
+        return false;
+      }
+    },
+    [EDIT_WINDOW_MS, isStaff, myStances, pushNotice, refreshAdminData, refreshMyData, refreshPublicData]
   );
 
   const toggleUpvote = useCallback(
@@ -971,6 +1187,18 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           }
         }
         await updateDoc(doc(db, collectionName, itemId), payload);
+        if (collectionName === 'mediaResponses') {
+          const matched = adminMedia.find((m) => m.id === itemId);
+          if (matched?.storagePath) {
+            await updateMetadata(storageRef(storage, matched.storagePath), {
+              customMetadata: {
+                status,
+                durationSec: String(matched.durationSec),
+                mediaType: matched.mediaType,
+              },
+            }).catch(() => null);
+          }
+        }
         pushNotice(
           'success',
           resetFlags
@@ -984,7 +1212,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         handleFirestoreError(err, OperationType.UPDATE, `${collectionName}/${itemId}`);
       }
     },
-    [isStaff, pushNotice, refreshAdminData, refreshPublicData]
+    [adminMedia, isStaff, pushNotice, refreshAdminData, refreshPublicData]
   );
 
   const deleteCommunityItem = useCallback(
@@ -993,21 +1221,43 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       itemId: string,
       storagePath?: string
     ): Promise<boolean> => {
-      if (!isAdmin) return false;
+      const uid = auth.currentUser?.uid;
+      const isOwnItem =
+        Boolean(uid) &&
+        ((collectionName === 'questions' &&
+          myQuestions.some((q) => q.id === itemId && q.authorId === uid)) ||
+          (collectionName === 'mediaResponses' &&
+            myMedia.some((m) => m.id === itemId && m.authorId === uid)) ||
+          (collectionName === 'stances' &&
+            myStances.some((s) => s.id === itemId && s.authorId === uid)));
+      if (!isAdmin && !isOwnItem) return false;
       try {
         await deleteDoc(doc(db, collectionName, itemId));
         if (collectionName === 'mediaResponses' && storagePath) {
           await deleteObject(storageRef(storage, storagePath)).catch(() => null);
         }
-        pushNotice('success', 'Item permanently removed.');
-        await Promise.all([refreshAdminData(), refreshPublicData()]);
+        pushNotice('success', 'Submission permanently deleted.');
+        const tasks: Promise<unknown>[] = [refreshPublicData()];
+        if (uid) tasks.push(refreshMyData(uid));
+        if (isStaff) tasks.push(refreshAdminData());
+        await Promise.all(tasks);
         return true;
       } catch (err) {
         pushNotice('error', 'Could not delete item.');
         handleFirestoreError(err, OperationType.DELETE, `${collectionName}/${itemId}`);
       }
     },
-    [isAdmin, pushNotice, refreshAdminData, refreshPublicData]
+    [
+      isAdmin,
+      isStaff,
+      myMedia,
+      myQuestions,
+      myStances,
+      pushNotice,
+      refreshAdminData,
+      refreshMyData,
+      refreshPublicData,
+    ]
   );
 
   const savePrompt = useCallback(
@@ -1231,6 +1481,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     [directoryUsers, isAdmin, pushNotice, refreshAdminData]
   );
 
+  const hasSubmissions = Boolean(
+    user && myQuestions.length + myMedia.length + myStances.length > 0
+  );
+
   const value = useMemo<StudioContextValue>(
     () => ({
       user,
@@ -1253,6 +1507,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       approvedStances,
       myStances,
       adminStances,
+      hasSubmissions,
       directoryUsers,
       settings,
       userUpvotes,
@@ -1262,11 +1517,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       notices,
       pushNotice,
       dismissNotice,
+      storageError,
+      clearStorageError,
       refreshPublicData,
       refreshAdminData,
       submitQuestion,
       submitMediaResponse,
       submitStance,
+      updateOwnQuestion,
+      updateOwnMediaResponse,
+      updateOwnStance,
       toggleUpvote,
       flagItem,
       fetchItemFlags,
@@ -1300,6 +1560,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       approvedStances,
       myStances,
       adminStances,
+      hasSubmissions,
       directoryUsers,
       settings,
       userUpvotes,
@@ -1308,11 +1569,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       notices,
       pushNotice,
       dismissNotice,
+      storageError,
+      clearStorageError,
       refreshPublicData,
       refreshAdminData,
       submitQuestion,
       submitMediaResponse,
       submitStance,
+      updateOwnQuestion,
+      updateOwnMediaResponse,
+      updateOwnStance,
       toggleUpvote,
       flagItem,
       fetchItemFlags,

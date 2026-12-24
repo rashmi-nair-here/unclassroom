@@ -295,16 +295,16 @@ export function AgreementSlider() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[#141414]/15">
-            <p className="text-xs text-[#172444]">
-              {cooldownSec > 0
-                ? `Cooldown active · ${formatCooldown(cooldownSec)} remaining`
-                : '15-minute cooldown between submissions · reviewed before publishing.'}
-            </p>
+          <div className="flex flex-col items-center gap-2.5 pt-3 border-t border-[#141414]/15">
+            {cooldownSec > 0 && (
+              <p className="text-xs text-[#172444] text-center m-0">
+                Cooldown active · {formatCooldown(cooldownSec)} remaining
+              </p>
+            )}
             <button
               type="submit"
               disabled={submitting || cooldownSec > 0}
-              className="uc-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm disabled:opacity-50 cursor-pointer"
+              className="uc-btn w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm disabled:opacity-50 cursor-pointer"
             >
               <Send className="w-4 h-4" aria-hidden="true" />
               {submitting ? 'Submitting...' : 'Share stance'}
@@ -392,9 +392,11 @@ export function AgreementSlider() {
       {/* Reasoning Feed — visible only after submitting */}
       {hasSubmitted && (
         <section className="pt-8 border-t-2 border-[#141414]/15">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
-            <h3 className="font-display text-2xl text-[#cf302b]">Reader reasoning</h3>
-            <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#1414141d] rounded-[12px]">
+          <div className="flex flex-col items-center gap-4 mb-7">
+            <h3 className="font-display text-2xl text-[#cf302b] text-center m-0">
+              Reader reasoning
+            </h3>
+            <div className="w-full flex flex-wrap items-center justify-center gap-1.5 p-1.5 bg-[#1414141d] rounded-[12px]">
               {(
                 [
                   ['all', 'All'],
@@ -407,7 +409,7 @@ export function AgreementSlider() {
                   key={key}
                   type="button"
                   onClick={() => setFilter(key)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-[8px] cursor-pointer transition-colors ease-in-out whitespace-nowrap ${
                     filter === key
                       ? 'bg-[#00165f] text-[#ffcc33] shadow-sm'
                       : 'text-[#141414] hover:bg-[#fffff0]/70'
