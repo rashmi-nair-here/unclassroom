@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Mic,
   Video,
@@ -13,6 +14,8 @@ import {
   FlipHorizontal2,
   Camera,
   Trash2,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { FlagDialog } from '../FlagDialog';
 import { useStudio } from '../../context/StudioContext';
@@ -114,6 +117,8 @@ export function VoiceVideoBooth() {
   const [hasRearCamera, setHasRearCamera] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [previewActive, setPreviewActive] = useState(false);
+  const [isFullscreenVideo, setIsFullscreenVideo] = useState(false);
+  const [showFullscreenPrompt, setShowFullscreenPrompt] = useState(true);
 
   const [promptOverride, setPromptOverride] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
@@ -211,7 +216,39 @@ export function VoiceVideoBooth() {
       }
       void videoEl.play().catch(() => null);
     }
-  }, [previewActive, recording, mode]);
+  }, [previewActive, recording, mode, isFullscreenVideo]);
+
+  // Keep fullscreen recording strictly on smaller-than-desktop viewports, lock scroll, and handle Escape
+  useEffect(() => {
+    if (!isFullscreenVideo) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setIsFullscreenVideo(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    const mq = window.matchMedia?.('(min-width: 1024px)');
+    const onViewportChange = (ev: MediaQueryListEvent) => {
+      if (ev.matches) setIsFullscreenVideo(false);
+    };
+    if (mq?.matches) {
+      setIsFullscreenVideo(false);
+    } else if (mq?.addEventListener) {
+      mq.addEventListener('change', onViewportChange);
+    }
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+      if (mq?.removeEventListener) {
+        mq.removeEventListener('change', onViewportChange);
+      }
+    };
+  }, [isFullscreenVideo]);
 
   const refreshVideoDevices = useCallback(async (activeStream?: MediaStream | null) => {
     if (!navigator.mediaDevices?.enumerateDevices) {
@@ -302,6 +339,7 @@ export function VoiceVideoBooth() {
 
   const handleModeSwitch = (nextMode: BoothMode) => {
     if (nextMode === mode) return;
+    setIsFullscreenVideo(false);
     if (recording && recorderRef.current && recorderRef.current.state !== 'inactive') {
       recorderRef.current.stop();
     }
@@ -389,8 +427,16 @@ export function VoiceVideoBooth() {
       recorderRef.current.stop();
     }
     setRecording(false);
+    setIsFullscreenVideo(false);
     stopTracks();
   }, [stopTracks]);
+
+  const openFullscreenVideo = () => {
+    setIsFullscreenVideo(true);
+    if (!previewActive && !recording && !streamRef.current) {
+      void startCameraPreview();
+    }
+  };
 
   const startRecording = async () => {
     setMediaError('');
@@ -720,6 +766,17 @@ export function VoiceVideoBooth() {
                 <FlipHorizontal2 className="w-3.5 h-3.5" aria-hidden="true" />
                 Mirror
               </button>
+
+              {!(recordedUrl && recordedMode === 'video') && (
+                <button
+                  type="button"
+                  onClick={openFullscreenVideo}
+                  className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-[#00165f]/30 bg-[#ffcc33] text-[#141414] text-xs font-semibold hover:bg-[#cf302b] hover:text-[#fffff0] transition-colors cursor-pointer uc-fixed-light"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Fullscreen
+                </button>
+              )}
             </div>
           )}
 
@@ -737,21 +794,32 @@ export function VoiceVideoBooth() {
                     />
                   ) : previewActive || recording ? (
                     <>
-                      <video
-                        ref={previewVideoRef}
-                        autoPlay
-                        muted
-                        playsInline
-                        className={`w-full h-full object-cover ${
-                          mirrorPreview ? '-scale-x-100' : ''
-                        }`}
-                      />
+                      {!isFullscreenVideo && (
+                        <video
+                          ref={previewVideoRef}
+                          autoPlay
+                          muted
+                          playsInline
+                          className={`w-full h-full object-cover ${
+                            mirrorPreview ? '-scale-x-100' : ''
+                          }`}
+                        />
+                      )}
                       {recording && (
                         <div className="absolute top-3 left-3 inline-flex items-center gap-2 bg-[#141414]/80 text-[#fffff0] px-3 py-1 rounded-full text-xs font-sans tabular-nums">
                           <span className="w-2.5 h-2.5 rounded-full bg-[#cf302b] animate-pulse" />
                           <span>REC · {formatClock(elapsedSec)}</span>
                         </div>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setIsFullscreenVideo(true)}
+                        aria-label="Open fullscreen video recorder"
+                        className="lg:hidden absolute top-3 right-3 inline-flex items-center gap-1.5 bg-[#141414]/75 hover:bg-[#00165f] text-[#fffff0] border border-[#fffff0]/25 px-2.5 py-1.5 rounded-[8px] text-xs font-semibold backdrop-blur-sm transition-colors cursor-pointer"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Full screen</span>
+                      </button>
                     </>
                   ) : (
                     <div className="px-6 py-10 text-center space-y-4">
@@ -759,14 +827,24 @@ export function VoiceVideoBooth() {
                         className="w-10 h-10 text-[#fffff0]/40 mx-auto"
                         aria-hidden="true"
                       />
-                      <button
-                        type="button"
-                        onClick={() => void startCameraPreview()}
-                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-[8px] bg-[#ffcc33] text-[#141414] text-xs font-semibold hover:bg-[#cf302b] hover:text-[#fffff0] transition-colors cursor-pointer"
-                      >
-                        <Video className="w-3.5 h-3.5" aria-hidden="true" />
-                        Preview camera
-                      </button>
+                      <div className="flex flex-wrap items-center justify-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => void startCameraPreview()}
+                          className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-[8px] bg-[#ffcc33] text-[#141414] text-xs font-semibold hover:bg-[#cf302b] hover:text-[#fffff0] transition-colors cursor-pointer uc-fixed-light"
+                        >
+                          <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                          Preview camera
+                        </button>
+                        <button
+                          type="button"
+                          onClick={openFullscreenVideo}
+                          className="lg:hidden inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-[8px] border border-[#fffff0]/35 bg-[#fffff0]/10 text-[#fffff0] text-xs font-semibold hover:bg-[#00165f] transition-colors cursor-pointer"
+                        >
+                          <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          Fullscreen
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1064,6 +1142,212 @@ export function VoiceVideoBooth() {
           </button>
         </form>
       </div>
+
+      {/* Fullscreen video recorder overlay for mobile & tablet (< lg) */}
+      {isFullscreenVideo &&
+        mode === 'video' &&
+        !(recordedUrl && recordedMode === 'video') &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Fullscreen video recorder"
+            className="lg:hidden fixed inset-0 z-[120] h-[100dvh] w-screen bg-black text-[#fffff0] overflow-hidden flex flex-col justify-between"
+          >
+            {/* Full-bleed live camera feed */}
+            {previewActive || recording ? (
+              <video
+                ref={previewVideoRef}
+                autoPlay
+                muted
+                playsInline
+                className={`absolute inset-0 w-full h-full object-cover ${
+                  mirrorPreview ? '-scale-x-100' : ''
+                }`}
+              />
+            ) : (
+              <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center gap-4 bg-[#0b0e17]">
+                {mediaError ? (
+                  <>
+                    <AlertCircle className="w-10 h-10 text-[#ff6b63]" aria-hidden="true" />
+                    <p className="text-sm text-[#fffff0] max-w-xs m-0 leading-relaxed">
+                      {mediaError}
+                    </p>
+                    <div className="flex items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void startCameraPreview()}
+                        className="px-4 py-2.5 rounded-[10px] bg-[#ffcc33] text-[#141414] text-xs font-semibold cursor-pointer uc-fixed-light"
+                      >
+                        Try again
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsFullscreenVideo(false)}
+                        className="px-4 py-2.5 rounded-[10px] border border-[#fffff0]/35 text-[#fffff0] text-xs font-semibold cursor-pointer"
+                      >
+                        Exit fullscreen
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Video className="w-10 h-10 text-[#ffcc33] animate-pulse" aria-hidden="true" />
+                    <p className="text-sm text-[#fffff0]/80 m-0">Starting camera...</p>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Top controls scrim */}
+            <div className="relative z-10 bg-gradient-to-b from-black/75 via-black/40 to-transparent px-4 pb-6 pt-[max(0.9rem,env(safe-area-inset-top))] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 bg-black/55 backdrop-blur-sm border border-[#fffff0]/20 px-3 py-1.5 rounded-full text-xs font-sans tabular-nums">
+                  {recording ? (
+                    <>
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#cf302b] animate-pulse" />
+                      <span className="font-semibold">REC · {formatClock(elapsedSec)}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          previewActive ? 'bg-[#6ee79a]' : 'bg-[#fffff0]/50'
+                        }`}
+                      />
+                      <span className="font-semibold">{previewActive ? 'LIVE' : 'CAMERA'}</span>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {hasRearCamera && !recording && (
+                    <button
+                      type="button"
+                      onClick={handleFlipCamera}
+                      aria-label={
+                        facingMode === 'user' ? 'Switch to rear camera' : 'Switch to front camera'
+                      }
+                      className="w-10 h-10 rounded-full bg-black/55 backdrop-blur-sm border border-[#fffff0]/25 flex items-center justify-center text-[#fffff0] active:scale-95 cursor-pointer"
+                    >
+                      <Camera className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setMirrorPreview((prev) => !prev)}
+                    aria-pressed={mirrorPreview}
+                    aria-label="Toggle mirror preview"
+                    className={`w-10 h-10 rounded-full backdrop-blur-sm border flex items-center justify-center active:scale-95 cursor-pointer ${
+                      mirrorPreview
+                        ? 'bg-[#ffcc33] text-[#141414] border-[#ffcc33] uc-fixed-light'
+                        : 'bg-black/55 text-[#fffff0] border-[#fffff0]/25'
+                    }`}
+                  >
+                    <FlipHorizontal2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsFullscreenVideo(false)}
+                    aria-label="Exit fullscreen video recorder"
+                    className="inline-flex items-center gap-1.5 h-10 px-3 rounded-full bg-black/55 backdrop-blur-sm border border-[#fffff0]/25 text-[#fffff0] text-xs font-semibold active:scale-95 cursor-pointer"
+                  >
+                    <Minimize2 className="w-4 h-4" aria-hidden="true" />
+                    <span>Exit</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Collapsible prompt reminder */}
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowFullscreenPrompt((v) => !v)}
+                  className="max-w-md px-3.5 py-2 rounded-[12px] bg-black/55 backdrop-blur-sm border border-[#fffff0]/15 text-left text-xs text-[#fffff0]/95 leading-snug cursor-pointer"
+                >
+                  {showFullscreenPrompt ? (
+                    <>“{activePrompt}”</>
+                  ) : (
+                    <span className="font-semibold text-[#ffcc33]">Show prompt</span>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Bottom recording controls scrim */}
+            <div className="relative z-10 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-5 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4">
+              {/* Mic level + Timer */}
+              <div className="max-w-md mx-auto space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div
+                    aria-label="Microphone level meter"
+                    className="flex-1 h-4 flex items-end gap-1"
+                  >
+                    {audioLevels.slice(0, 16).map((lvl, idx) => (
+                      <div
+                        key={idx}
+                        style={{ height: `${Math.round(lvl * 100)}%` }}
+                        className={`flex-1 max-w-[6px] rounded-full transition-all duration-100 ${
+                          recording || previewActive ? 'bg-[#ffcc33]' : 'bg-[#fffff0]/25'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-xs font-sans font-semibold tabular-nums text-[#fffff0] shrink-0">
+                    {formatClock(elapsedSec)} / 1:00
+                  </span>
+                </div>
+
+                <div className="h-2 w-full bg-[#fffff0]/25 rounded-full overflow-hidden relative">
+                  <div
+                    aria-hidden="true"
+                    className="absolute top-0 bottom-0 left-1/2 w-[2px] bg-[#fffff0]/80 z-10"
+                  />
+                  <div
+                    style={{ width: `${progressPct}%` }}
+                    className={`h-full transition-all duration-200 ${
+                      elapsedSec >= 30 ? 'bg-[#ffcc33]' : 'bg-[#cf302b]'
+                    }`}
+                  />
+                </div>
+                <p className="text-[11px] text-[#fffff0]/75 text-center m-0">
+                  {recording
+                    ? elapsedSec < 30
+                      ? 'Keep going — aim for at least 30 seconds'
+                      : 'Good length! Tap stop anytime before 1:00'
+                    : 'Min 0:30 · Max 1:00'}
+                </p>
+              </div>
+
+              {/* Big thumb-friendly shutter button */}
+              <div className="flex items-center justify-center gap-8">
+                {!recording ? (
+                  <button
+                    type="button"
+                    onClick={() => void startRecording()}
+                    aria-label="Start video recording"
+                    className="w-[74px] h-[74px] rounded-full border-4 border-[#fffff0] bg-black/30 p-1.5 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                  >
+                    <span className="w-full h-full rounded-full bg-[#cf302b] block shadow-[0_0_20px_rgba(207,48,43,0.65)]" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={stopRecording}
+                    aria-label="Stop video recording"
+                    className="w-[74px] h-[74px] rounded-full border-4 border-[#ffcc33] bg-black/40 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                  >
+                    <span className="w-7 h-7 rounded-[6px] bg-[#cf302b] block shadow-[0_0_16px_rgba(207,48,43,0.7)]" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Current User's Saved Pending / Rejected Submissions (private to owner) */}
       {user && myPendingMedia.length > 0 && (
